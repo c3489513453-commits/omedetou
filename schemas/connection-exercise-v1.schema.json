@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omedetou.local/schemas/connection-exercise-v1.schema.json",
+  "title": "Omedetou Connection Exercise 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "exercise_id", "exercise_type", "source", "grammar", "connection", "question", "options", "correct_option_id", "analysis", "explanation", "generation", "review"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "exercise_id": {"type": "string", "pattern": "^exercise_[0-9a-f]{12}$"},
+    "exercise_type": {"const": "connection_choice"},
+    "source": {"$ref": "#/$defs/source"},
+    "grammar": {"$ref": "#/$defs/nonEmptyText"},
+    "connection": {"$ref": "#/$defs/nonEmptyText"},
+    "grammar_meaning_zh": {"$ref": "#/$defs/nonEmptyText"},
+    "question": {"$ref": "#/$defs/question"},
+    "options": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/option"}},
+    "correct_option_id": {"type": "string", "pattern": "^option_[1-4]$"},
+    "analysis": {"$ref": "#/$defs/analysis"},
+    "explanation": {"$ref": "#/$defs/nonEmptyText"},
+    "generation": {"$ref": "#/$defs/generation"},
+    "review": {"$ref": "#/$defs/review"}
+  },
+  "$defs": {
+    "nonEmptyText": {"type": "string", "minLength": 1, "pattern": ".*\\S.*"},
+    "fingerprint": {"type": "string", "pattern": "^sha256_[0-9a-f]{64}$"},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["card_id", "source_usage_key", "usage_index", "card_version", "grammar_fingerprint", "connection_fingerprint", "example_fingerprint", "highlights_fingerprint"],
+      "properties": {
+        "card_id": {"type": "string", "pattern": "^card_[0-9a-f]{12}$"},
+        "source_usage_key": {"type": "string", "pattern": "^usage_[0-9a-f]{16}$"},
+        "usage_index": {"type": "integer", "minimum": 0},
+        "card_version": {"type": "integer", "minimum": 1},
+        "grammar_fingerprint": {"$ref": "#/$defs/fingerprint"},
+        "connection_fingerprint": {"$ref": "#/$defs/fingerprint"},
+        "example_fingerprint": {"$ref": "#/$defs/fingerprint"},
+        "highlights_fingerprint": {"$ref": "#/$defs/fingerprint"}
+      }
+    },
+    "question": {
+      "type": "object", "additionalProperties": false,
+      "required": ["original_sentence", "sentence_before", "sentence_after", "answer_surface", "answer_start", "answer_end", "target_highlight_group"],
+      "properties": {
+        "original_sentence": {"$ref": "#/$defs/nonEmptyText"},
+        "reading": {"$ref": "#/$defs/nonEmptyText"},
+        "translation_zh": {"$ref": "#/$defs/nonEmptyText"},
+        "grammar_highlights": {"type": "array", "items": {"$ref": "#/$defs/highlight"}},
+        "sentence_before": {"type": "string"},
+        "sentence_after": {"type": "string"},
+        "answer_surface": {"$ref": "#/$defs/nonEmptyText"},
+        "answer_start": {"type": "integer", "minimum": 0},
+        "answer_end": {"type": "integer", "minimum": 1},
+        "target_highlight_group": {"type": "integer", "minimum": 0}
+      }
+    },
+    "highlight": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "group", "start", "end", "surface"],
+      "properties": {
+        "kind": {"const": "grammar"},
+        "group": {"type": "integer", "minimum": 0},
+        "start": {"type": "integer", "minimum": 0},
+        "end": {"type": "integer", "minimum": 1},
+        "surface": {"$ref": "#/$defs/nonEmptyText"}
+      }
+    },
+    "option": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {"id": {"type": "string", "pattern": "^option_[1-4]$"}, "text": {"$ref": "#/$defs/nonEmptyText"}}
+    },
+    "analysis": {
+      "type": "object", "additionalProperties": false,
+      "required": ["dictionary_form", "part_of_speech", "connection_form"],
+      "properties": {
+        "dictionary_form": {"$ref": "#/$defs/nonEmptyText"},
+        "part_of_speech": {"$ref": "#/$defs/nonEmptyText"},
+        "connection_form": {"$ref": "#/$defs/nonEmptyText"}
+      }
+    },
+    "generation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["method", "workflow_version", "generated_at"],
+      "properties": {
+        "method": {"const": "dify_connection_exercise"},
+        "workflow_version": {"$ref": "#/$defs/nonEmptyText"},
+        "generated_at": {"type": "string", "format": "date-time"}
+      }
+    },
+    "review": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "issues"],
+      "properties": {
+        "status": {"enum": ["needs_review", "approved", "published"]},
+        "issues": {"type": "array", "items": {"$ref": "#/$defs/nonEmptyText"}, "uniqueItems": true}
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+services:
+  workflow_api:
+    build:
+      context: ../../..
+      dockerfile: infra/workflow/Dockerfile
+    restart: unless-stopped
+    environment:
+      OMEDETOU_WORKFLOW_MAX_UPLOAD_BYTES: "5242880"
+      OMEDETOU_WORKFLOW_MAX_CHARS: "12000"
+      OMEDETOU_WORKFLOW_RESULT_ROOT: /data/results
+      OMEDETOU_WORKFLOW_RESULT_TTL_SECONDS: "86400"
+      OMEDETOU_WORKFLOW_PUBLIC_BASE_URL: http://localhost:8765
+    volumes:
+      - ../../../output/workflow/results:/data/results
+    ports:
+      - "127.0.0.1:8765:8765"
+    networks:
+      - default
+      - ssrf_proxy_network

@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.1",
+  "generated_at": "2026-09-28T16:30:00+08:00",
+  "document": {"title": "第三册12课重点语法", "type": "ordinary_pdf"},
+  "cards": [{
+    "id": "card_a82f06c01931",
+    "content": {
+      "grammar": "～にしても",
+      "reading": "～にしても",
+      "variants": ["～としても"],
+      "usages": [
+        {"meaning": "即使……也……", "connection": "名词＋にしても", "collocations": [], "example": {"ja": "忙しいにしても、電話ぐらいかけるべきだ。", "reading": "いそがしいにしても、でんわぐらいかけるべきだ。", "zh": "即使忙，也应该打个电话。"}, "notes": null},
+        {"meaning": "从某一立场来看。", "connection": null, "collocations": ["私にしても"], "example": {"ja": null, "reading": null, "zh": null}, "notes": "资料未提供完整例句。"}
+      ]
+    },
+    "source": {"display": "第三册12课重点语法", "document_title": "第三册12课重点语法", "document_type": "ordinary_pdf", "level": null, "volume": "第三册", "lesson": "第12课", "page": null},
+    "review": {"status": "ready", "issues": [], "extraction_method": "mineru_text"}
+  }]
+}

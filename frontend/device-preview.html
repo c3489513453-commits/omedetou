@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="stylesheet" href="./styles/device-preview.css" />
+    <title>手机尺寸预览 · おめでとう</title>
+  </head>
+  <body>
+    <header class="preview-toolbar" id="preview-toolbar">
+      <div class="preview-toolbar__brand">
+        <strong>おめでとう</strong>
+        <span>电脑开发预览</span>
+      </div>
+      <label class="preview-device-field" for="device-select">
+        <span>手机尺寸</span>
+        <select id="device-select" aria-describedby="device-dimensions"></select>
+      </label>
+      <output id="device-dimensions" class="preview-dimensions" aria-live="polite"></output>
+      <a class="preview-open-app" href="./" target="_blank" rel="noreferrer">打开原始 App</a>
+    </header>
+
+    <main class="device-preview-stage" id="device-stage">
+      <div class="device-preview-viewport" id="device-viewport">
+        <div class="device-preview-phone" id="device-phone">
+          <iframe
+            id="device-frame"
+            src="./"
+            title="おめでとう App 手机预览"
+          ></iframe>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="./device-preview.js"></script>
+  </body>
+</html>

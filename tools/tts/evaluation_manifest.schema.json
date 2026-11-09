@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://omedetou.local/schemas/tts-evaluation-manifest-v1.json",
+  "title": "TTS evaluation manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "evaluation_id", "samples", "candidates"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "evaluation_id": { "type": "string", "minLength": 1 },
+    "samples": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "source_text", "synthesis_text", "text_sha256"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["title", "example"] },
+          "source_text": { "type": "string", "minLength": 1 },
+          "synthesis_text": { "type": "string", "minLength": 1 },
+          "text_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "engine", "voice", "preset", "eligibility", "config_sha256"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "engine": { "type": "object" },
+          "voice": { "type": "object" },
+          "preset": { "type": "object" },
+          "eligibility": { "enum": ["eligible", "license_pending"] },
+          "config_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,98 @@
+app:
+  name: 接续练习生成 v1
+  mode: workflow
+  icon: "🧩"
+  description: 从已审核卡片 usage 生成接续选择题候选
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features: {}
+  graph:
+    nodes:
+      - id: start
+        type: custom
+        data:
+          type: start
+          title: 已审核 usage 输入
+          variables:
+            - {variable: card_id, label: card_id, type: text-input, required: true}
+            - {variable: source_usage_key, label: source_usage_key, type: text-input, required: true}
+            - {variable: grammar, label: grammar, type: text-input, required: true}
+            - {variable: connection, label: connection, type: paragraph, required: true}
+            - {variable: example_ja, label: example_ja, type: paragraph, required: true}
+            - {variable: example_reading, label: example_reading, type: paragraph, required: false}
+            - {variable: example_zh, label: example_zh, type: paragraph, required: false}
+            - {variable: grammar_meaning_zh, label: grammar_meaning_zh, type: paragraph, required: false}
+            - {variable: grammar_highlights, label: grammar_highlights, type: paragraph, required: true}
+            - {variable: morphology, label: morphology, type: paragraph, required: true}
+      - id: llm
+        type: custom
+        data:
+          type: llm
+          title: 生成接续候选
+          context:
+            enabled: true
+            variable_selector: [start, example_ja]
+          model:
+            provider: langgenius/deepseek/deepseek
+            name: deepseek-flash
+            mode: chat
+            completion_params:
+              temperature: 0.1
+          prompt_template:
+            - role: system
+              text: |-
+                你是日语语法接续练习生成器。只输出一个 JSON 对象，不要输出 Markdown、代码围栏、思考过程或额外文字。
+                JSON 必须严格使用以下结构，字段不可增删：
+                {
+                  "schema_version": "1.0",
+                  "suitability": "suitable | unsuitable | needs_review",
+                  "target_highlight_group": 0,
+                  "answer_surface": "正确答案原文",
+                  "options": ["正确答案", "干扰项1", "干扰项2", "干扰项3"],
+                  "analysis": {
+                    "dictionary_form": "辞书形或 null",
+                    "part_of_speech": "词性或 null",
+                    "connection_form": "接续形式或 null"
+                  },
+                  "question_reading": "完整例句 reading",
+                  "question_translation_zh": "完整例句中文翻译",
+                  "grammar_meaning_zh": "语法在本题中的中文意思",
+                  "explanation": "简洁的中文说明",
+                  "needs_review": false,
+                  "issues": []
+                }
+                options 必须恰好四项且只有一个正确答案。target_highlight_group 是 grammar_highlights 中目标分组的从零开始索引。
+                answer_surface 必须是语法高亮之前、与该语法形成接续关系的连续原文，绝对不是语法高亮本身。
+                例如「努力した甲斐があって」中若高亮为「甲斐があって」，answer_surface 应为「努力した」，options 可为「努力した、努力する、努力して、努力し」。
+                analysis 必须分析 answer_surface：dictionary_form 为其辞书形，part_of_speech 为词性，connection_form 为实际接续形。
+                优先原样复用输入中的 example_reading、example_zh 和 grammar_meaning_zh；输入为空时再根据 example_ja、grammar 和 connection 补全。三个字段在 suitable 时必须是非空字符串。
+                不得输出 start/end。无法可靠生成时使用 suitability="needs_review"、needs_review=true，并在 issues 中说明原因；仍需输出完整合法结构。
+            - role: user
+              text: |-
+                请根据下面已审核的卡片 usage 生成一道接续选择题候选：
+                card_id: {{#start.card_id#}}
+                source_usage_key: {{#start.source_usage_key#}}
+                grammar: {{#start.grammar#}}
+                connection: {{#start.connection#}}
+                example_ja: {{#start.example_ja#}}
+                example_reading: {{#start.example_reading#}}
+                example_zh: {{#start.example_zh#}}
+                grammar_meaning_zh: {{#start.grammar_meaning_zh#}}
+                grammar_highlights: {{#start.grammar_highlights#}}
+                morphology: {{#start.morphology#}}
+                context_example: {{#context#}}
+      - id: end
+        type: custom
+        data:
+          type: end
+          title: 输出候选
+          outputs:
+            - variable: candidate_json
+              value_type: string
+              value_selector: [llm, text]
+    edges:
+      - {id: start-llm, source: start, sourceHandle: source, target: llm, targetHandle: target, type: custom}
+      - {id: llm-end, source: llm, sourceHandle: source, target: end, targetHandle: target, type: custom}

@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-09-28T16:30:00+08:00",
+  "document": {"title": "N1语法", "type": "scanned_pdf"},
+  "cards": [{
+    "id": "card_a82f06c01931",
+    "content": {"grammar": "～あっての", "variants": [], "usages": [{"meaning": "正因为有A，才有B。", "connection": null, "collocations": [], "example": {"ja": null, "zh": null}, "notes": null}]},
+    "source": {"display": "N1语法", "document_title": "N1语法", "document_type": "scanned_pdf", "level": "N1", "volume": null, "lesson": null, "page": null},
+    "review": {"status": "needs_review", "issues": ["页码存疑"], "extraction_method": "mineru_ocr"}
+  }]
+}

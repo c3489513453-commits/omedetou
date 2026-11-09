@@ -1,0 +1,11 @@
+{
+  "envelope_version": "1.1",
+  "document": {"title": "合成扫描教材", "type": "scanned_pdf", "content_fingerprint": "sha256:test", "declared_level": "N2"},
+  "extraction_method": "mineru_ocr",
+  "blocks": [
+    {"kind": "markdown_section", "text": "## 1. ～例A\n説明 合成内容。", "path": ["1. ～例A"], "source_context": {"level": "N2", "pdf_page": 79, "printed_page": 59, "page_image_ref": "page-79.png", "page_detection": {"status": "detected", "raw_text": "59", "confidence": 0.98, "issues": []}}},
+    {"kind": "markdown_section", "text": "注意 合成续页。", "path": ["1. ～例A"], "source_context": {"level": "N2", "pdf_page": 80, "printed_page": 60, "page_image_ref": "page-80.png", "page_detection": {"status": "inferred", "raw_text": null, "confidence": null, "issues": ["由连续页推断"]}}},
+    {"kind": "markdown_section", "text": "## 2. ～例B\n说明 合成内容。", "path": ["2. ～例B"], "source_context": {"level": "N2", "pdf_page": 81, "printed_page": null, "page_image_ref": "page-81.png", "page_detection": {"status": "unresolved", "raw_text": null, "confidence": null, "issues": ["未识别印刷页码"]}}}
+  ],
+  "warnings": []
+}

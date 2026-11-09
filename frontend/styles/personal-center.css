@@ -1,0 +1,31 @@
+/* The profile header belongs to the full-width page, rather than a card. */
+.app-content--me { container-type: size; padding: 0 0 .9rem; }
+.app-content--me .personal-page { gap: .8rem; padding-bottom: 0; }
+.app-content--me .personal-page:not(.personal-page--home) { padding: max(.85rem, env(safe-area-inset-top)) 1rem 0; }
+.app-content--me .personal-notice:empty { display: none; }
+.app-content--me .personal-home { gap: 1.4rem; }
+.app-content--me .personal-home-hero { --personal-avatar-size: 64px; position: relative; isolation: isolate; display: block; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.personal-home-cover { position: relative; height: calc(clamp(9rem, 23svh, 12rem) + 3.25rem); padding-top: env(safe-area-inset-top); }
+.personal-home-cover::before { position: absolute; z-index: -1; inset: 0; content: ''; pointer-events: none; background: var(--color-surface-soft) url('../assets/learning/pink-pastoral-2026-11-05-v2.png') center 8% / cover no-repeat; }
+.app-content--me .personal-home-name { position: absolute; right: 1.25rem; bottom: .15rem; left: calc(1.25rem + var(--personal-avatar-size) + .75rem); margin: 0; max-height: calc(100% - 1.5rem); overflow-y: auto; font-size: 1.2rem; line-height: 1.4; color: var(--color-surface-card); font-weight: 400; overflow-wrap: anywhere; }
+.app-content--me .personal-home-profile { position: relative; display: grid; grid-template-columns: var(--personal-avatar-size) minmax(0, 1fr); align-items: start; gap: .75rem; margin-top: calc(var(--personal-avatar-size) / -2); padding: 0 1.25rem; }
+.app-content--me .personal-home-profile .personal-avatar { width: var(--personal-avatar-size); height: var(--personal-avatar-size); margin: 0; border: 4px solid var(--color-surface-card); border-radius: 50%; }
+.app-content--me .personal-home-identity { min-width: 0; margin: 0; padding-top: calc(var(--personal-avatar-size) / 2 + .4rem); }
+.app-content--me .personal-home-identity p { font-size: .75rem; color: var(--color-ink-primary); }
+.app-content--me .personal-home-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: 1.1rem 0 0; padding: 0 1.25rem; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.app-content--me .personal-home-stat { display: grid; justify-items: center; align-content: start; min-width: 0; gap: .4rem; padding: .35rem 0; border: 0; border-radius: 0; background: transparent; text-align: center; color: var(--color-ink-secondary); }
+.app-content--me .personal-home-stat + .personal-home-stat { padding-left: 0; border-left: 0; }
+.app-content--me .personal-home-stat > span { font-size: .75rem; color: inherit; font-weight: 400; }
+.app-content--me .personal-home-number { justify-content: center; min-width: 0; }
+.app-content--me .personal-home-number strong { color: var(--color-accent-celebration); font-weight: 400; font-size: clamp(1.4rem, 5.5vw, 1.8rem); line-height: 1.2; overflow-wrap: anywhere; }
+.app-content--me .personal-home .personal-hint { margin-inline: 1.25rem; font-size: .8rem; line-height: 1.4; }
+.app-content--me .personal-home-menu { margin-inline: 1rem; }
+.app-content--me .personal-menu-row { min-height: 60px; padding: .65rem .8rem; }
+.app-content--me .personal-menu-copy { gap: .125rem; }
+@container (max-height: 620px) {
+  .personal-home-cover { height: 11.25rem; }
+  .app-content--me .personal-home-hero { --personal-avatar-size: 56px; }
+  .app-content--me .personal-home { gap: 1rem; }
+  .app-content--me .personal-home-summary { margin-top: .8rem; }
+  .app-content--me .personal-menu-row { min-height: 54px; padding-block: .5rem; }
+}

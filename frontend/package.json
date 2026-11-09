@@ -1,0 +1,10 @@
+{
+  "name": "omedetou-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data:sample": "node scripts/build-real-data-sample.mjs",
+    "dev": "node dev-server.mjs",
+    "test": "node --test tests/*.test.js"
+  }
+}

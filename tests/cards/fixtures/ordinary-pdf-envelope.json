@@ -1,0 +1,10 @@
+{
+  "envelope_version": "1.0",
+  "document": {"title": "第三册12课重点语法", "type": "ordinary_pdf"},
+  "extraction_method": "mineru_text",
+  "blocks": [
+    {"kind": "markdown_section", "text": "# ～わけではない\n并不是……。", "path": ["～わけではない"]},
+    {"kind": "markdown_section", "text": "# ～ものの\n虽然……但是……。", "path": ["～ものの"]}
+  ],
+  "warnings": []
+}

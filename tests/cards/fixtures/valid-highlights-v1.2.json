@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.2",
+  "generated_at": "2026-10-04T12:00:00+08:00",
+  "document": {"title": "第三册12课重点语法", "type": "ordinary_pdf"},
+  "cards": [{
+    "id": "card_a82f06c01931",
+    "content": {
+      "grammar": "～甲斐があって",
+      "reading": "～かいがあって",
+      "variants": ["～甲斐がある"],
+      "usages": [
+        {"meaning": "表示努力得到了回报。", "connection": "名词＋甲斐があって", "collocations": [], "example": {"ja": "努力した甲斐があって、合格できた。", "reading": "どりょくしたかいがあって、ごうかくできた。", "zh": "努力有了回报，成功考上了。", "highlights": [{"kind": "grammar", "group": 0, "start": 4, "end": 10, "surface": "甲斐があって"}]}, "notes": null},
+        {"meaning": "值得付出。", "connection": null, "collocations": [], "example": {"ja": null, "reading": null, "zh": null, "highlights": []}, "notes": null}
+      ]
+    },
+    "source": {"display": "第三册12课重点语法", "document_title": "第三册12课重点语法", "document_type": "ordinary_pdf", "level": null, "volume": "第三册", "lesson": "第12课", "page": null},
+    "review": {"status": "ready", "issues": [], "extraction_method": "mineru_text"}
+  }]
+}

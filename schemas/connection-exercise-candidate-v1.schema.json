@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "suitability", "target_highlight_group", "answer_surface", "options", "analysis", "question_reading", "question_translation_zh", "grammar_meaning_zh", "explanation", "needs_review", "issues"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "suitability": {"enum": ["suitable", "unsuitable", "needs_review"]},
+    "target_highlight_group": {"type": ["integer", "null"], "minimum": 0},
+    "answer_surface": {"type": ["string", "null"]},
+    "options": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "string", "minLength": 1}},
+    "analysis": {
+      "type": "object", "additionalProperties": false,
+      "required": ["dictionary_form", "part_of_speech", "connection_form"],
+      "properties": {
+        "dictionary_form": {"type": ["string", "null"]},
+        "part_of_speech": {"type": ["string", "null"]},
+        "connection_form": {"type": ["string", "null"]}
+      }
+    },
+    "question_reading": {"type": ["string", "null"]},
+    "question_translation_zh": {"type": ["string", "null"]},
+    "grammar_meaning_zh": {"type": ["string", "null"]},
+    "explanation": {"type": "string"},
+    "needs_review": {"type": "boolean"},
+    "issues": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
+  }
+}

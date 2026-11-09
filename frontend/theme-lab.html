@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>おめでどう · 当前前端配色实验室</title>
+    <link rel="stylesheet" href="./styles/tokens.css" />
+    <link rel="stylesheet" href="./styles/theme-lab.css" />
+  </head>
+  <body>
+    <main class="theme-lab">
+      <aside class="theme-controls">
+        <div class="lab-heading">
+          <a class="back-link" href="./">← 返回正式前端</a>
+          <p class="lab-kicker">CURRENT APP · COLOR LAB</p>
+          <h1>当前前端配色实验室</h1>
+          <p class="lab-intro">右侧是真实学习端。这里的调整只影响当前预览，不会修改正式主题或数据库。</p>
+        </div>
+
+        <div class="theme-groups">
+          <fieldset class="theme-group">
+            <legend>背景与表面</legend>
+            <div class="color-grid">
+              <label><span>页面米白</span><input type="color" data-token="--color-background-paper" value="#f3eee2" /></label>
+              <label><span>外部深绿</span><input type="color" data-token="--color-background-deep" value="#12372e" /></label>
+              <label><span>卡片纸色</span><input type="color" data-token="--color-surface-card" value="#fffdf6" /></label>
+              <label><span>柔和底色</span><input type="color" data-token="--color-surface-soft" value="#e7eadf" /></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="theme-group">
+            <legend>文字</legend>
+            <div class="color-grid">
+              <label><span>主文字</span><input type="color" data-token="--color-ink-primary" value="#173c33" /></label>
+              <label><span>辅助文字</span><input type="color" data-token="--color-ink-secondary" value="#52665d" /></label>
+              <label><span>弱化文字</span><input type="color" data-token="--color-ink-muted" value="#5f7068" /></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="theme-group">
+            <legend>品牌强调</legend>
+            <div class="color-grid">
+              <label><span>主题粉</span><input type="color" data-token="--color-accent-celebration" value="#ec5c9c" /></label>
+              <label><span>深粉</span><input type="color" data-token="--color-accent-deep" value="#ca3d7c" /></label>
+              <label><span>浅粉</span><input type="color" data-token="--color-accent-soft" value="#f9d5e5" /></label>
+              <label><span>提醒色</span><input type="color" data-token="--color-review-warning" value="#a64d68" /></label>
+            </div>
+          </fieldset>
+        </div>
+
+        <section class="parameter-card" aria-labelledby="parameters-title">
+          <div class="parameter-card__head">
+            <h2 id="parameters-title">当前参数</h2>
+            <div class="parameter-actions">
+              <button type="button" data-action="copy-theme">复制参数</button>
+              <button type="button" data-action="reset-theme">恢复默认</button>
+            </div>
+          </div>
+          <pre data-role="theme-parameters"></pre>
+        </section>
+      </aside>
+
+      <section class="preview-area" aria-label="当前前端实时预览">
+        <header class="preview-toolbar">
+          <nav class="route-switcher" aria-label="选择预览页面">
+            <button type="button" data-theme-route="learning" aria-pressed="true">学习首页</button>
+            <button type="button" data-theme-route="cards" aria-pressed="false">知识卡片</button>
+            <button type="button" data-theme-route="meaning-practice" aria-pressed="false">含义练习</button>
+            <button type="button" data-theme-route="connection-practice" aria-pressed="false">接续练习</button>
+            <button type="button" data-theme-route="comprehensive" aria-pressed="false">综合练习</button>
+          </nav>
+          <p class="preview-status" data-role="preview-status" role="status">正在载入真实前端…</p>
+        </header>
+
+        <div class="preview-stage">
+          <div class="preview-phone">
+            <iframe title="当前おめでどう学习端预览" data-role="app-preview" src="./#/learning"></iframe>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./theme-lab.js"></script>
+  </body>
+</html>

@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "exercise_id": "exercise_0123456789ab",
+  "exercise_type": "connection_choice",
+  "source": {
+    "card_id": "card_0123456789ab",
+    "source_usage_key": "usage_0123456789abcdef",
+    "usage_index": 0,
+    "card_version": 3,
+    "grammar_fingerprint": "sha256_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "connection_fingerprint": "sha256_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "example_fingerprint": "sha256_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "highlights_fingerprint": "sha256_dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "grammar": "～甲斐がある",
+  "connection": "动词た形＋甲斐がある",
+  "question": {
+    "original_sentence": "3時間待ったかいがあって、景色を見ることができた。",
+    "sentence_before": "3時間",
+    "sentence_after": "かいがあって、景色を見ることができた。",
+    "answer_surface": "待った",
+    "answer_start": 3,
+    "answer_end": 6,
+    "target_highlight_group": 0
+  },
+  "options": [
+    {"id": "option_1", "text": "待った"},
+    {"id": "option_2", "text": "待つ"},
+    {"id": "option_3", "text": "待ち"},
+    {"id": "option_4", "text": "待って"}
+  ],
+  "correct_option_id": "option_1",
+  "analysis": {
+    "dictionary_form": "待つ",
+    "part_of_speech": "verb",
+    "connection_form": "past_plain"
+  },
+  "explanation": "「甲斐がある」在本例中使用动词た形接续。",
+  "generation": {
+    "method": "dify_connection_exercise",
+    "workflow_version": "connection-exercise-v1",
+    "generated_at": "2026-10-07T10:00:00+08:00"
+  },
+  "review": {
+    "status": "needs_review",
+    "issues": []
+  }
+}

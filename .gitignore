@@ -1,0 +1,27 @@
+.worktrees/
+.superpowers/
+.tts-trials/
+.venv/
+runtime/
+/data/
+output/
+logs/
+.env
+*.env
+!*.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.test-tmp/
+.mineru/
+*.log
+*.egg-info/
+.superpowers/
+
+
+# Local-only services, credentials and acceptance output
+.tmp/
+.venv-admin/
+*.sqlite3
+*.dpapi
+*.psd
