@@ -5,7 +5,7 @@ import unicodedata
 
 from .ids import build_card_id
 from .highlights import enrich_card_highlights
-from .reading import enrich_card_readings
+from .reading import enrich_card_readings, example_reading_advisory
 
 
 def _norm(value: str) -> str:
@@ -57,10 +57,13 @@ def finalize_document(document: dict, candidates: list[dict], generated_at: str)
             highlight_review_count += 1
         merged, reading_issues = enrich_card_readings(merged)
         if reading_issues:
-            merged["review"]["status"] = "needs_review"
             messages = [f"reading:{issue.code}: {issue.message}" for issue in reading_issues]
             merged["review"]["issues"] = list(dict.fromkeys(merged["review"].get("issues", []) + messages))
-            reading_review_count += 1
+            if any(not example_reading_advisory(message) for message in messages):
+                merged["review"]["status"] = "needs_review"
+                reading_review_count += 1
+        if merged["review"].get("issues") and all(example_reading_advisory(message) for message in merged["review"]["issues"]):
+            merged["review"]["status"] = "ready"
         merged["id"] = build_card_id(merged["source"], merged["content"]["grammar"], merged["content"]["variants"])
         cards.append(merged)
 

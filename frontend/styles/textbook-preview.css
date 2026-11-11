@@ -102,12 +102,12 @@
 .tp-custom-files::-webkit-scrollbar { display: none; }
 .tp-append-cover .tp-custom-upload { width: 154px; }
 .tp-custom-upload.tp-custom-upload--overlay { padding: 0; border: 0; isolation: isolate; }
-.tp-custom-upload--overlay::before { content: ''; position: absolute; z-index: 1; inset: 0; background: #faf7f13b; pointer-events: none; }
+.tp-custom-upload--overlay::before { display: none; }
 .tp-custom-upload--overlay > .tp-append-cover-art { position: absolute; inset: 0; height: 100%; border: 0; padding: 0; letter-spacing: normal; }
 .tp-append-cover-art .tp-cover { width: 100%; height: 100%; margin: 0; box-shadow: none; text-align: left; padding: 18px 15px; }
 .tp-append-cover-art .tp-cover strong { font-size: 21px; margin-top: 20px; letter-spacing: .02em; }
 .tp-custom-upload--overlay > .tp-append-cover-action { position: absolute; z-index: 2; inset: auto 8px 15px; display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; border: 0; border-radius: 7px; padding: 8px 4px; background: #faf7f1e8; color: var(--color-ink-primary); font-size: 12px; letter-spacing: 0; }
-.tp-append-cover-action .tp-upload-icon { font-size: 20px; line-height: 1; }
+.tp-append-cover-action .tp-upload-icon { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: #687e8714; border: 1px solid #687e8733; font-size: 15px; line-height: 1; }
 .tp-append-panel { margin-top: 12px; }
 .tp-append-panel h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; }
 .tp-append-panel > p,.tp-material-history,.tp-pending-materials { font-size: 11px; color: var(--color-ink-secondary); line-height: 1.8; }
@@ -139,6 +139,6 @@
 .tp-detail-copy { margin-top: 30px; }.tp-detail-copy h2 { font-size: 26px; margin: 10px 0 13px; font-weight: 500; }.tp-detail-copy>p:not(.tp-eyebrow) { font-size: 13px; line-height: 1.9; }.tp-detail-copy>small { font-size: 10px; color: var(--color-ink-secondary); }.tp-eyebrow span { margin: 0 7px; }
 .tp-admin { padding: 0 22px 24px; }.tp-admin nav { display: flex; gap: 5px; }.tp-admin nav button { border: 1px solid var(--color-line-subtle); border-radius: 8px; padding: 8px; background: var(--color-surface-neutral); font-size: 12px; }.tp-admin-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 22px 0; }.tp-admin-heading h1 { font-size: 22px; }.tp-admin label { display: grid; gap: 8px; font-size: 12px; }.tp-admin select,.tp-admin textarea { min-width: 0; width: 100%; border: 1px solid var(--color-line-subtle); border-radius: 8px; padding: 10px; background: #fffdf6; }.tp-admin-items article { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--color-line-subtle); padding: 15px; margin-bottom: 8px; border-radius: 10px; font-size: 12px; }.tp-admin-items article[hidden] { display: none; }.tp-admin-items small { font-size: 10px; }.tp-admin-editor { border-top: 1px solid var(--color-line-subtle); margin-top: 28px; padding-top: 15px; }.tp-admin-editor h2 { font-size: 18px; }.tp-admin-editor label { margin: 14px 0; }.tp-admin-editor p { font-size: 11px; color: var(--color-ink-secondary); }
 
-.tp-custom-upload>.tp-upload-formats{position:absolute;inset:auto 3px 7px;z-index:2;display:block;max-width:none;margin:0;padding:0;border:0;width:auto;line-height:1.5;font-size:8px;letter-spacing:0;color:#fffdf6;text-align:center;white-space:nowrap}.tp-custom-upload--overlay>.tp-append-cover-action{bottom:33px}.tp-custom-upload--overlay>.tp-upload-formats{inset:auto 0 7px;background:#536973ed;padding:3px 0}
+.tp-custom-upload>.tp-upload-formats{position:absolute;inset:auto 3px 7px;z-index:2;display:block;max-width:none;margin:0;padding:0;border:0;width:auto;line-height:1.5;font-size:8px;letter-spacing:0;color:#fffdf6;text-align:center;white-space:nowrap}.tp-custom-upload--overlay>.tp-append-cover-action{flex-direction:column;gap:3px}.tp-append-cover-label{display:flex;align-items:center;justify-content:center;gap:5px}.tp-append-cover-action>.tp-upload-formats{position:static;display:block;margin:0;padding:0;border:0;width:auto;max-width:100%;font-size:8px;line-height:1.5;letter-spacing:0;white-space:nowrap;color:var(--color-ink-secondary);background:none}
 
 .tp-material-history .tp-material-feedback{font-size:10px;line-height:1.6;padding:0 0 8px;color:var(--color-ink-secondary)}

@@ -63,7 +63,8 @@ def resend_verification(body: EmailBody, request: Request):
 
 @router.post("/login")
 def login(body: LoginBody, request: Request, response: Response):
-    result = request.app.state.auth_service.login(body.email, body.password, client_ip(request))
+    result = request.app.state.auth_service.login(body.email, body.password, client_ip(request),
+                                                 current_session=request.cookies.get("omedetou_session"))
     secure = request.app.state.settings.public_origin.lower().startswith("https://")
     max_age = 30 * 24 * 60 * 60 if body.remember_me else None
     response.set_cookie("omedetou_session", result.session_token, httponly=True, secure=secure,

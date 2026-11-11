@@ -1,3 +1,4 @@
+from .review_policy import advisory_issue, effective_card_status
 """Textbook catalogue and the shared ownership boundary for learning content."""
 from uuid import uuid4
 from sqlalchemy import select
@@ -32,7 +33,7 @@ def sync_legacy_textbooks(db):
         found.setdefault(scope, set()).update(job.coverage_levels or ([job.declared_level] if job.declared_level else []))
     for title, levels in found.items():
         if title not in known:
-            book = Textbook(id=uuid4().hex, title=title, scope_title=title, owner_user_id=None,
+            book = Textbook(id=uuid4().hex, title=title, scope_title=title, owner_user_id=None, listed=True,
                 description=BLUE_DESCRIPTION if "蓝宝书" in title else "", color="#687e87", levels=sorted(levels))
             db.add(book); known[title] = book
     db.flush()
@@ -40,7 +41,7 @@ def sync_legacy_textbooks(db):
 
 
 def can_access(book, user_id):
-    return book.owner_user_id is None or book.owner_user_id == user_id
+    return (book.owner_user_id is None and book.listed) or (book.owner_user_id is not None and book.owner_user_id == user_id)
 
 
 def visible_card(db, card, user_id):
@@ -56,7 +57,8 @@ def visible_card(db, card, user_id):
         return False
     scope = book_scope(payload)
     if not scope.startswith("private:"):
-        return True
+        book = db.scalar(select(Textbook).where(Textbook.scope_title == scope))
+        return book is None or book.listed
     book = db.scalar(select(Textbook).where(Textbook.scope_title == scope))
     material = material_for_source(db, book.id, card.source_file_id) if book else None
     return (book is not None and user_id is not None and book.owner_user_id == user_id
@@ -198,7 +200,7 @@ def textbook_item(db, book, user_id=None, *, configured=False, connection_config
             status = 'ready'
             total = available_total
     result = {"id": book.id, "title": book.title, "scope_title": book.scope_title, "description": book.description,
-        "color": book.color, "levels": book.levels, "custom": bool(book.owner_user_id), "total": total,
+        "color": book.color, "listed": book.listed if book.owner_user_id is None else None, "levels": book.levels, "custom": bool(book.owner_user_id), "total": total,
         "completed": completed_units(record.state) if record else 0, "round": record.state.get("number", 1) if record else 1,
         "finished": (round_finished(record.state) and (not has_append or completed_units(record.state) >= total)) if record else False, "daily_goal": plan.daily_goal if plan else min(50, total), "status": status,
         "card_count": len(cards), "connection_count": len(published_units), "audio_count": audio_count,
@@ -232,15 +234,15 @@ def textbook_item(db, book, user_id=None, *, configured=False, connection_config
         from sqlalchemy.orm import selectinload
         managed_cards = [card for card in db.scalars(select(Card).options(selectinload(Card.issues)).where(Card.workflow_status != WorkflowStatus.ARCHIVED))
             if book_scope(card.draft_payload or card.published_payload) == book.scope_title and material_card_active(db, card)]
-        problem_ids = {card.id for card in managed_cards if card.workflow_status in {WorkflowStatus.HAS_ISSUES, WorkflowStatus.PROCESSING_FAILED}
-            or any(not issue.resolved for issue in card.issues)}
+        problem_ids = {card.id for card in managed_cards if effective_card_status(card) in {WorkflowStatus.HAS_ISSUES, WorkflowStatus.PROCESSING_FAILED}
+            or any(not issue.resolved and not advisory_issue(issue) for issue in card.issues)}
         problem_ids.update(candidate.card_id for candidate in candidates if candidate.status == 'generation_failed')
         problem_ids.update(failure['card_id'] for failure in audio['audio_failures'])
         result['management_summary'] = {
             'card_total': len(managed_cards),
             'published_cards': sum(card.workflow_status == WorkflowStatus.PUBLISHED and card.published_payload is not None for card in managed_cards),
             'problem_cards': len(problem_ids),
-            'review_cards': sum(card.workflow_status in {WorkflowStatus.PENDING_REVIEW, WorkflowStatus.EDITED_PENDING_CONFIRMATION} for card in managed_cards),
+            'review_cards': sum(effective_card_status(card) in {WorkflowStatus.PENDING_REVIEW, WorkflowStatus.EDITED_PENDING_CONFIRMATION} for card in managed_cards),
             'connection_total': sum(bool(candidate.exercise and candidate.exercise.current_version_number is not None
                 and candidate.exercise.status in {'needs_review', 'approved', 'published'} and candidate.exercise.archived_at is None) for candidate in candidates),
             'published_connections': len(published_units),
@@ -248,7 +250,7 @@ def textbook_item(db, book, user_id=None, *, configured=False, connection_config
             'missing_connections': missing,
         }
         from .grammar_release import release_state
-        result['management_summary']['released_cards']=sum(learning_card_available(db,card,book.owner_user_id) for card in managed_cards)
+        result['management_summary']['released_cards']=sum(learning_card_payload(db,card) is not None if book.owner_user_id is None else learning_card_available(db,card,book.owner_user_id) for card in managed_cards)
         result['management_summary']['pending_release_cards']=sum(release_state(db,card)['can_publish'] for card in managed_cards)
         result["owner_user_id"] = book.owner_user_id
         from .models import LearningUser
@@ -304,14 +306,33 @@ def textbook_item(db, book, user_id=None, *, configured=False, connection_config
                 from .grammar_release import release_state
                 revising_live = any(releases[card.id].live_snapshot and not releases[card.id].suspended
                     and release_state(db, card)['status'] in {'updating', 'pending_release'} for card in managed)
-                if not book.owner_user_id or has_append or revising_live:
-                    result['status'] = 'ready'
-                elif result['status'] == 'ready' and live_total < internal_total:
-                    # Initial personal uploads become selectable together. An
-                    # already released grammar does not open unfinished siblings.
-                    result['status'] = 'processing'
+                # Released grammars are independently usable while siblings
+                # continue processing or wait for review.
+                result['status'] = 'ready'
             elif result['status'] == 'ready':
                 result['status'] = 'waiting_review' if any(not releases[card.id].suspended for card in managed) else 'empty'
+        from datetime import datetime
+        import copy
+        from .practice_service import SHANGHAI
+        from .comprehensive import create_round
+        from .comprehensive_batches import unit_grammar_keys, grouped_units, progress_fields
+        from .learning_modes import requirements
+        visible = []
+        for card in all_cards:
+            payload = learning_card_payload(db, card)
+            if payload is not None and book_scope(payload) == book.scope_title and learning_card_available(db, card, user_id):
+                visible.append({**payload, 'id': card.id})
+        identities = unit_grammar_keys(visible)
+        state = copy.deepcopy(record.state) if record else create_round(list(identities))
+        state['units'] = list(dict.fromkeys(state['units'] + list(identities)))
+        state['grammar_keys'] = {**state.get('grammar_keys', {}), **identities}
+        state.setdefault('requirements', {}).update({f"{card['id']}::{i}": requirements(card)
+            for card in visible if 'learning_modes' in card['source'] for i in range(len(card['content']['usages']))})
+        goal = plan.daily_goal if plan else min(50, len(grouped_units(state)))
+        result.update(progress_fields(state, goal, datetime.now(SHANGHAI).date().isoformat()))
+        # Existing shelf plan editors use daily_goal as the saved uncapped plan.
+        result['daily_goal'] = plan.daily_goal if plan else min(50, result['total'])
+        result['round_finished'] = result['finished']
     return result
 
 
@@ -322,13 +343,14 @@ def enqueue_private_connections(app, textbook_id=None):
     from .connection_jobs import ConnectionJobService
     from .connection_repository import candidate_uses_current_publication
     from .automatic_content import automatic_card
+    from .learning_modes import enabled
     with app.state.session_factory() as db:
         books = list(db.scalars(select(Textbook)))
         scopes = {book.scope_title for book in books if textbook_id is None or book.id == textbook_id}
         ids = []
         for candidate in db.scalars(select(ConnectionCandidate).where(ConnectionCandidate.status == "eligible")):
             card = db.get(Card, candidate.card_id)
-            if candidate_uses_current_publication(candidate, card) and book_scope(card.published_payload) in scopes and automatic_card(db,card):
+            if candidate_uses_current_publication(candidate, card) and enabled(card.published_payload, 'connection') and book_scope(card.published_payload) in scopes and automatic_card(db,card):
                 ids.append(candidate.id)
         if ids:
             result = ConnectionJobService(db, app.state.connection_dify_client).enqueue(ids)

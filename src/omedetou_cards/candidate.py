@@ -152,6 +152,12 @@ def _clean_candidate_contract_noise(candidate: dict) -> dict:
                 pass
         content = card.get("content")
         if isinstance(content, dict):
+            grammar=content.get('grammar')
+            if isinstance(grammar,str) and isinstance(source,dict):
+                frequency=re.search(r'\s*[（(]\s*(?:频次|頻次|考过|考過)\s*[:：]?\s*(\d+)\s*次\s*[）)]',grammar)
+                if frequency:
+                    source.setdefault('exam_frequency',{'count':int(frequency.group(1)),'source_note':source.get('document_title') or '原资料标注'})
+                    content['grammar']=(grammar[:frequency.start()]+grammar[frequency.end():]).strip()
             document_type = source.get("document_type") if isinstance(source, dict) else None
             _merge_usages_split_only_by_examples(content, document_type)
     return candidate
@@ -179,6 +185,7 @@ def extract_candidate_json(raw_output: str) -> dict:
 def _schema() -> dict:
     final = load_schema()
     definitions = copy.deepcopy(final["$defs"])
+    definitions['content']['properties']['reading'] = {'type': ['string', 'null'], 'minLength': 1}
     definitions["example"]["required"].append("grammar_matches")
     definitions["example"]["properties"]["grammar_matches"] = {}
     definitions["usage"]["properties"]["meaning"] = {

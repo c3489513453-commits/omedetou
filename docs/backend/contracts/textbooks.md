@@ -78,3 +78,12 @@ POST `/api/textbooks/{id}/cards/{card_id}/workflow-action` 请求 `{action,expec
 workflow-issues增加view=issues/all/pending_release/published，条目release={managed,status,message,can_publish,live_version,prepared_version}及actions。状态legacy/preparing/updating/pending_release/published/unpublished。新动作prepare、publish_grammar、unpublish_grammar分别为核验并生成、核对整体发布、整体下架。旧卡片publish及review-complete进入prepare，不可绕过整体发布。分项编辑/发布只准备生产资源；管理员手工音频/接续修改不自动上线。
 
 例句音频继续合成example.ja；标题使用最新核验content.reading。有未审核修改时音频重生409，生成前后来源不一致则拒绝旧结果。标题reading变化仅更新标题；未变化例句音频复用。音频及接续单独修订同样触发整体新版本，不能只按卡片version幂等跳过。完整说明见 [统一语法发布交接](../handoffs/unified-grammar-release-2026-11-06.md)。
+
+
+## 公共教材上下架（2026-11-09）
+
+- 公共教材 `listed: boolean` 独立于内容处理 `status`；用户教材返回 `listed: null`，继续遵守仅本人可见。
+- 管理端 `PUT /api/textbooks/{id}/listing`，正文 `{"listed": true|false}`。严格布尔值，重复设置幂等；非公共教材返回409。该接口沿用后台访问边界，不向学习端开放。
+- 新建公共教材（含资料解析中新建）默认未上架。迁移0019为既有教材保留原开放状态，历史教材登记保留兼容行为。
+- 下架教材从学习教材列表移除，选择/计划接口不可访问；卡片、含义、接续、综合与音频沿共享可见性边界停止开放。重新上架沿用原教材ID、scope、计划、轮次及进度。
+- 上架不绕过语法审核和整条发布校验；后台编辑、资料补充、工作流与内容统计不受下架影响。

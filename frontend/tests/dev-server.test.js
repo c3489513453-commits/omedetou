@@ -30,7 +30,7 @@ test('serves the integrated textbook and puzzle modules from both App roots', as
   const port = await listen(server);
   try {
     for (const prefix of ['', '/frontend']) {
-      for (const asset of ['/data/textbooks.js', '/data/puzzle-preview.js', '/lib/puzzle-week.js', '/assets/rewards/puzzle-preview-2026-09.png']) {
+      for (const asset of ['/data/textbooks.js', '/data/grammar-library.js', '/data/puzzle-preview.js', '/lib/puzzle-week.js', '/assets/rewards/puzzle-preview-2026-09.png']) {
         const response = await fetch(`http://127.0.0.1:${port}${prefix}${asset}`);
         assert.equal(response.status, 200, prefix + asset);
         assert.ok((await response.arrayBuffer()).byteLength > 0);

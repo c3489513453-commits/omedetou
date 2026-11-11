@@ -53,6 +53,26 @@ def test_managed_internal_publication_is_hidden_until_a_complete_release(release
     assert catalog['connection_count'] == 0 and catalog['audio_count'] == 0
 
 
+def test_catalogue_increases_only_after_an_added_grammar_is_released_without_rewriting_the_round(release_environment):
+    db,request,book,card,_,_,snapshot=release_environment
+    db.add(GrammarRelease(card_id=card.id,live_snapshot=snapshot,prepared_version=card.version_number))
+    state=create_round([card.id+'::0'],4)
+    record=ComprehensiveRound(user_id='release-owner',book_title=book.scope_title,state=copy.deepcopy(state),version=8)
+    db.add(record)
+    payload=copy.deepcopy(card.published_payload);payload['id']='card_cccccccccccc';payload['content']['grammar']='追加语法'
+    added=Card(id=payload['id'],original_payload=payload,draft_payload=payload,published_payload=payload,workflow_status=WorkflowStatus.PUBLISHED,version_number=1)
+    db.add(added);db.flush()
+    release=GrammarRelease(card_id=added.id,prepared_version=1);db.add(release);db.commit()
+    before=textbook_item(db,book,'release-owner')
+    assert before['grammar_total']==1 and before['card_count']==1
+    appended=copy.deepcopy(snapshot);appended['card']=payload;appended['card_version']=1
+    release.live_snapshot=appended;db.commit()
+    after=textbook_item(db,book,'release-owner')
+    assert after['grammar_total']==2 and after['card_count']==2 and after['grammar_remaining']==2
+    assert after['round']==4 and db.get(ComprehensiveRound,record.id).state==state
+    assert db.get(ComprehensiveRound,record.id).version==8
+
+
 def test_pending_practice_answers_cannot_bypass_overall_unpublish(release_environment):
     from omedetou_admin.api.practice import require_released_question
     from omedetou_admin.practice_service import PracticeProgressError
@@ -186,7 +206,7 @@ def test_live_and_legacy_cards_share_a_catalog_without_duplicate_exercises(relea
 
 
 @pytest.mark.parametrize('job_status,expected_status', [(JobStatus.GENERATING, 'processing'), (JobStatus.FAILED, 'failed')])
-def test_initial_private_book_waits_for_all_materials_despite_one_live_grammar(release_environment, job_status, expected_status):
+def test_initial_private_book_exposes_released_grammar_without_hiding_other_material_status(release_environment, job_status, expected_status):
     from omedetou_admin.grammar_release import ensure_release
     db, _, book, card, _, _, _ = release_environment
     db.add(LearningUser(id='release-owner', status='active'))
@@ -214,7 +234,10 @@ def test_initial_private_book_waits_for_all_materials_despite_one_live_grammar(r
 
     catalog = textbook_item(db, book, 'release-owner', configured=True, connection_configured=True)
     assert catalog['total'] == 1
-    assert catalog['status'] == expected_status
+    # Each released grammar remains usable while another material is pending.
+    assert catalog['status'] == 'ready'
+    assert catalog['ingestion_status'] == expected_status
+    assert catalog['pending_total'] == 1
 
     # Once there is a revision to an existing live grammar, its complete old
     # release remains selectable while the internal revision is repaired.

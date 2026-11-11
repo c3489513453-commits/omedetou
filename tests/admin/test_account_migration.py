@@ -119,7 +119,7 @@ def test_migration_detects_legacy_orphans_and_restores_runtime_enforcement(legac
         connection.commit()
     migrate_database(legacy_engine)
     with legacy_engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0018_grammar_releases"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0021_three_device_sessions"
         assert ACCOUNT_TABLES <= set(inspect(connection).get_table_names())
         assert connection.execute(text("PRAGMA foreign_keys")).scalar_one() == 1
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
@@ -164,4 +164,4 @@ def test_downgrade_refuses_to_discard_detached_rewards(legacy_engine):
         run_revision(legacy_engine, command.downgrade, "0008")
     with legacy_engine.connect() as connection:
         assert connection.execute(text("SELECT count(*) FROM puzzle_rewards")).scalar_one() == 1
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0018_grammar_releases"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0021_three_device_sessions"

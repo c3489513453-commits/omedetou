@@ -5,7 +5,7 @@ export function bindMeaningCardNavigation(root, onNavigate, { selector = '[data-
   if (!card) return;
   let start = null, suppressClickUntil = 0;
   card.addEventListener('pointerdown', event => {
-    start = event.target.closest?.('[data-role="study-panel"], [data-role="grammar-audio"], [data-role="practice-reading-audio"], [data-role="example-audio"]') ? null : { x: event.clientX, y: event.clientY, id: event.pointerId };
+    start = event.target.closest?.('button,a,input,[data-meaning-usage-index],[data-role="study-panel"]') ? null : { x: event.clientX, y: event.clientY, id: event.pointerId };
   });
   card.addEventListener('pointercancel', () => { start = null; });
   card.addEventListener('pointerup', event => {

@@ -1,0 +1,10 @@
+# Preserve binary application assets and generated documentation on Windows.
+*.pdf binary
+*.docx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.wav binary
+*.mp3 binary
+*.ttf binary

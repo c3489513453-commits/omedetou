@@ -94,3 +94,18 @@ test("skips malformed and unanswerable questions with observable reasons", () =>
 test("rejects unsupported levels", () => {
   assert.throws(() => buildPracticeDeck(cards, "N0"), /Unsupported practice level/);
 });
+
+
+test('same textbook grammar combines usages once and never supplies its own meanings as distractors',()=>{
+ const first=card({id:'a0',parentId:'a',usageIndex:0,level:'N2',grammar:'～ている',meaning:'动作正在进行'});
+ const second=card({id:'a1',parentId:'a',usageIndex:1,level:'N2',grammar:'～ている',meaning:'结果状态持续'});
+ const another=card({id:'aa',level:'N2',grammar:' ている ',meaning:'反复的动作'});
+ const distractors=['b','c','d'].map(id=>card({id,level:'N2',grammar:id,meaning:'其它含义'+id}));
+ const deck=buildPracticeDeck([first,second,another,...distractors],'N2',{random:()=>0});
+ assert.equal(deck.questions.length,4);
+ const question=deck.questions.find(q=>q.id==='a::0');
+ assert.equal(question.correctMeaning,'动作正在进行；结果状态持续；反复的动作');
+ assert.deepEqual(question.unitIds,['a::0','a::1','aa::0']);
+ assert.equal(question.usageCards.length,3);
+ assert.equal(question.options.filter(o=>o.id!==question.correctOptionId).some(o=>/动作正在进行|结果状态持续|反复的动作/.test(o.text)),false);
+});

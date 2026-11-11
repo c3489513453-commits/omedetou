@@ -464,3 +464,25 @@ test('last wrong-then-correct question finishes after review and saves the origi
  assert.equal(controller.view.kind,'complete');assert.equal(completed,1);
  assert.deepEqual(reports,[['last',first.id,false]]);
 });
+
+
+test('grouped meaning detail selects numbered usages without answering and swipes to the next grammar',async()=>{
+ const first=learningCard('a','N2','动作进行');first.content.grammar='～ている';
+ const second={...learningCard('a1','N2','状态持续'),parent_id:'a',usage_index:1};second.content.grammar='～ている';
+ const controller=createMeaningPracticeController({loadCards:async()=>({cards:[first,second,...cards.slice(1)]}),initialLevel:'N2',deferWrongAnswers:true,random:()=>0});
+ await controller.start();
+ const question=controller.view.session.questions[0];
+ assert.equal(question.usageCards.length,2);
+ controller.answer(question.options.find(option=>option.id!==question.correctOptionId).id);
+ controller.answer(question.correctOptionId);
+ assert.equal(controller.view.kind,'review');
+ controller.selectUsage(1);
+ assert.equal(controller.view.usageIndex,1);
+ assert.equal(controller.view.session.completedQuestionIds.length,0);
+ const html=renderPracticeView(controller.view,{embedded:true});
+ assert.match(html,/data-meaning-usage-index="1"[^>]*aria-pressed="true"/);
+ assert.match(html,/状态持续/);assert.doesNotMatch(html,/动作进行/);
+ controller.browseHistory(1);
+ assert.equal(controller.view.kind,'question');
+ assert.notEqual(controller.view.session.questions[controller.view.session.currentIndex].grammar,'～ている');
+});

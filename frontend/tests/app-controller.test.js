@@ -90,7 +90,7 @@ for (const moment of ['wrong-answer', 'pending-completion']) test(`a delayed set
   harness.accountApi.updatePreferences = () => new Promise(resolve => { finishSettings = () => resolve({ preferences: { ...preferences, show_reading: false } }); });
   const form = { dataset: { personalForm: 'preferences' }, elements: { namedItem: name => name in preferences ? { value: String(preferences[name]), checked: preferences[name] } : null }, addEventListener(_type, handler) { submit = handler; } };
   harness.root.querySelectorAll = selector => selector === '[data-personal-form]' ? [form] : [];
-  const deck = [0, 1, 2, 3].map(index => ({ ...preferenceCard, id: `card-${index}`, content: { ...preferenceCard.content, usages: [{ ...preferenceCard.content.usages[0], meaning: `含义 ${index}` }] } }));
+  const deck = [0, 1, 2, 3].map(index => ({ ...preferenceCard, id: `card-${index}`, content: { ...preferenceCard.content, grammar:`語法${index}`, usages: [{ ...preferenceCard.content.usages[0], meaning: `含义 ${index}` }] } }));
   const progress = {
     async recordWrong() {},
     async start(type, level, ids) { assert.equal(type, 'meaning'); assert.equal(level, 'N2'); starts++; return { id: 'round', items: ids.map((id, position) => ({ question_id: id, position, status: 'pending' })) }; },
@@ -359,6 +359,29 @@ test("learning home reads published source.book_title without losing page displa
   await new Promise(resolve => setImmediate(resolve));
   assert.match(harness.root.innerHTML, /蓝宝书/);
   assert.doesNotMatch(harness.root.innerHTML, /第80页语法|level-sheep/);
+});
+
+test('returning focus to learning home refreshes published totals and the matching card deck without starting a round',async()=>{
+  const h=appHarness('#/learning');let total=12,catalogReads=0,deckReads=0,roundStarts=0;
+  const textbookApi={list:async()=>{catalogReads++;return {selected_id:'book',items:[{id:'book',title:'教材',scope_title:'教材',status:'ready',levels:[],total,completed:2,grammar_total:total,grammar_completed:2,grammar_remaining:total-2,round:3,daily_goal:1}]};}};
+  const app=createAppController({...h,textbookApi,loadCards:async()=>{deckReads++;return {cards:[{...preferenceCard,id:'first',source:{book_title:'教材'}},...(total>12?[{...preferenceCard,id:'new',source:{book_title:'教材'}}]:[])]};},practiceProgress:{startComprehensive(){roundStarts++;}}});
+  app.start();await new Promise(resolve=>setImmediate(resolve));
+  assert.match(h.root.innerHTML,/2 \/ 12 条/);assert.equal(catalogReads,1);assert.equal(deckReads,1);
+  total=13;h.listeners.get('focus')();await new Promise(resolve=>setImmediate(resolve));
+  assert.match(h.root.innerHTML,/2 \/ 13 条/);assert.match(h.root.innerHTML,/剩余 11 条/);assert.match(h.root.innerHTML,/Round 3/);
+  assert.equal(catalogReads,2);assert.equal(deckReads,2);assert.equal(roundStarts,0);
+  h.windowLike.location.hash='#/learning/cards';app.renderRoute();await new Promise(resolve=>setImmediate(resolve));
+  h.listeners.get('keydown')({key:'ArrowRight'});
+  assert.match(h.root.innerHTML,/data-card-id="new"/);
+});
+
+test('entering home again invalidates an old published deck as well as its catalogue',async()=>{
+  const h=appHarness('#/learning');let total=1,reads=0;
+  const textbookApi={list:async()=>({selected_id:'book',items:[{id:'book',title:'教材',scope_title:'教材',status:'ready',levels:[],total,completed:0,round:1,daily_goal:1}]})};
+  const app=createAppController({...h,textbookApi,loadCards:async()=>{reads++;return {cards:[{...preferenceCard,source:{book_title:'教材'}}]};}});
+  app.start();await new Promise(resolve=>setImmediate(resolve));
+  total=2;app.renderRoute();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(reads,2);assert.match(h.root.innerHTML,/0 \/ 2 张/);
 });
 
 test('selected textbook restores its own progress after a late previous request', async () => {
@@ -678,7 +701,7 @@ test('direct personal subpage has parent navigation and account guard retains it
   const controller = createAppController({ ...harness, accountApi }); controller.start(); await new Promise(resolve => setImmediate(resolve));
   assert.equal(harness.windowLike.location.hash, '#/login'); assert.equal(await controller.authSession.login({}), '#/me/settings');
   harness.windowLike.location.hash = '#/me/settings'; controller.renderRoute(); await new Promise(resolve => setImmediate(resolve));
-  assert.match(harness.root.innerHTML, /声音总开关/); assert.match(harness.root.innerHTML, /data-route="me"[^>]*>返回我的/); assert.match(harness.root.innerHTML, /data-route="me" aria-current="page"/);
+  assert.match(harness.root.innerHTML, /声音总开关/); assert.match(harness.root.innerHTML, /class="icon-button personal-back"[^>]*data-route="me"[^>]*aria-label="返回我的"/); assert.match(harness.root.innerHTML, /data-route="me" aria-current="page"/);
 });
 
 test('replaced personal-center request clears identity and renders the login explanation', async () => {

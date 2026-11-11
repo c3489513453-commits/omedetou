@@ -14,8 +14,8 @@ export function createPracticeProgressClient(fetchImpl = globalThis.fetch, readC
     return request(path, { method: "POST", body: JSON.stringify(payload), headers: csrf ? { "X-CSRF-Token": decodeURIComponent(csrf) } : {} }, fetchImpl);
   };
   return Object.freeze({
-    startComprehensive(bookTitle, restart = false) { return post('/api/learning/comprehensive/start', { book_title: bookTitle, restart }); },
-    answerComprehensive(payload) { return post('/api/learning/comprehensive/answer', payload); },
+    startComprehensive(bookTitle, restart = false, { newBatch } = {}) { return post('/api/learning/comprehensive/start', { book_title: bookTitle, restart, ...(newBatch === undefined ? {} : { new_batch: newBatch }) }); },
+    answerComprehensive(payload) { return post('/api/learning/comprehensive/answer', { ...payload, group_meanings: true }); },
     start(practiceType, level, questionIds, learningScope = null) { return post("/api/learning/practice/sessions", { practice_type: practiceType, level, question_ids: questionIds, ...(learningScope ? { book_title: learningScope.bookTitle, levels: learningScope.levels } : {}) }); },
     completeQuestion(sessionId, questionId, isCorrect) { return post(`/api/learning/practice/sessions/${sessionId}/questions/${encodeURIComponent(questionId)}/complete`, { is_correct: isCorrect }); },
     recordWrong(sessionId, questionId) { return post(`/api/learning/practice/sessions/${sessionId}/questions/${encodeURIComponent(questionId)}/wrong`, {}); },

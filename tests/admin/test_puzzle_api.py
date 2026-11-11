@@ -56,6 +56,13 @@ def test_admin_configures_an_uploaded_asset_then_publishes(tmp_path: Path) -> No
     assert len(generated.json()["pieces"]) == 25
     assert published.json()["status"] == "published"
     assert listing.json()["items"][0]["versions"][0]["piece_count"] == 25
+    # Admin previews must not depend on a learner's login cookie.
+    preview_url = listing.json()['items'][0]['versions'][0]['thumbnail_url']
+    assert preview_url.startswith('/api/puzzles/versions/')
+    preview = api.get(preview_url)
+    assert preview.status_code == 200
+    assert preview.headers['content-type'] == 'image/webp'
+    assert api.get('/api/puzzles/versions/999/thumbnail').status_code == 404
 
 
 def test_future_published_month_can_be_edited_and_replaced(tmp_path: Path) -> None:

@@ -87,15 +87,18 @@ def fingerprint_audio_input(*, kind: str, source_text: str, adapted_text: str, p
     return hashlib.sha256(encoded).hexdigest()
 
 
-def _desired_assets(card: Card, preset: AudioPreset) -> list[dict]:
+def _desired_assets(card: Card, preset: AudioPreset, *, require_card_audio=True) -> list[dict]:
     payload = card.published_payload or {}
     content = payload.get("content") or {}
     desired: list[dict] = []
     reading = content.get("reading")
-    if isinstance(reading, str) and reading.strip():
+    from .learning_modes import modes
+    selected=modes(payload,require_card_audio=require_card_audio)
+    if 'title_audio' in selected and isinstance(reading, str) and reading.strip():
         source = reading.strip()
-        desired.append({"kind": "title", "usage_index": None, "slot_key": "title", "source_text": source, "adapted_text": adapt_title_text(source), "speed": preset.title_speed})
-    for index, usage in enumerate(content.get("usages") or []):
+        from omedetou_cards.reading import clean_title_reading
+        desired.append({"kind": "title", "usage_index": None, "slot_key": "title", "source_text": source, "adapted_text": adapt_title_text(clean_title_reading(source, content.get('grammar'))), "speed": preset.title_speed})
+    for index, usage in enumerate(content.get("usages") or [] if 'example_audio' in selected else []):
         japanese = (usage.get("example") or {}).get("ja")
         if isinstance(japanese, str) and japanese.strip():
             source = japanese.strip()
@@ -113,8 +116,8 @@ def ensure_current_audio_input(session,asset):
         raise ValueError('音频来源已变化，请按最新审核内容重新生成')
 
 
-def sync_published_audio_assets(session: Session, card: Card, preset: AudioPreset = DEFAULT_AUDIO_PRESET, *, preserve_existing=False) -> list[AudioAsset]:
-    desired = _desired_assets(card, preset)
+def sync_published_audio_assets(session: Session, card: Card, preset: AudioPreset = DEFAULT_AUDIO_PRESET, *, preserve_existing=False, reuse_compatible=False) -> list[AudioAsset]:
+    desired = _desired_assets(card, preset,require_card_audio=not preserve_existing)
     current_slots = {item["slot_key"] for item in desired}
     existing_assets = list(session.scalars(select(AudioAsset).where(AudioAsset.card_id == card.id)))
     for asset in existing_assets:
@@ -123,6 +126,11 @@ def sync_published_audio_assets(session: Session, card: Card, preset: AudioPrese
 
     result: list[AudioAsset] = []
     for item in desired:
+        if reuse_compatible:
+            compatible=[asset for asset in existing_assets if asset.status not in {AudioAssetStatus.STALE,AudioAssetStatus.ARCHIVED}
+                and all(getattr(asset,key)==item[key] for key in ('slot_key','kind','usage_index','source_text','adapted_text'))]
+            if compatible:
+                result.append(max(compatible,key=lambda asset:asset.id));continue
         if preserve_existing:
             matching=[asset for asset in existing_assets if asset.slot_key==item['slot_key']]
             if matching:

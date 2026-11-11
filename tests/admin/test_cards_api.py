@@ -317,3 +317,20 @@ def test_notes_are_saved_and_neighbor_navigation_respects_filtered_order(runtime
         assert saved.json()["draft_payload"]["content"]["usages"][0]["notes"] == "这个注意事项需要在前端显示。"
         assert neighbors.status_code == 200
         assert {neighbors.json()["previous"], neighbors.json()["next"]} == {None, "card_b82f06c01931"}
+
+
+def test_status_counts_partition_all_cards_after_filters(runtime_root):
+    import copy
+    from omedetou_admin.models import Card,WorkflowStatus
+    app=create_app(Settings.from_env(project_root=runtime_root))
+    payload=json.loads(FIXTURE.read_text(encoding='utf-8'))['cards'][0]
+    with app.state.session_factory.begin() as db:
+        for index,status in enumerate(WorkflowStatus):
+            card_payload=copy.deepcopy(payload);card_payload['id']=f'card_{index:012x}'
+            db.add(Card(id=card_payload['id'],workflow_status=status,original_payload=card_payload,draft_payload=card_payload,published_payload=card_payload if status==WorkflowStatus.PUBLISHED else None))
+    with TestClient(app) as client:
+        result=client.get('/api/cards').json()
+        assert result['status_counts']['all']==len(WorkflowStatus)
+        assert sum(value for key,value in result['status_counts'].items() if key!='all')==result['status_counts']['all']
+        for status in WorkflowStatus:
+            assert client.get('/api/cards',params={'workflow_status':status.value}).json()['total']==result['status_counts'][status.value]

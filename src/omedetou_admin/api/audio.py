@@ -83,7 +83,7 @@ def _current_card_assets(session, card_id: str) -> list[AudioAsset]:
 @router.get("/assets")
 def list_assets(request: Request, status: str | None = None, card_id: str | None = None,
                 import_batch_id: int | None = None,
-                book_title: str | None = None,
+                book_title: str | None = None, q: str = '', document_type: str | None = None, level: str | None = None,
                 page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=200)):
     with request.app.state.session_factory() as session:
         rows = list(session.execute(
@@ -102,24 +102,38 @@ def list_assets(request: Request, status: str | None = None, card_id: str | None
             rows = [row for row in rows if book_scope(row[2]) == book_title]
         if import_batch_id is not None:
             rows = [row for row in rows if row[1] == import_batch_id]
-        status_groups = {
-            "pending": {AudioAssetStatus.PENDING},
-            "generating": {AudioAssetStatus.QUEUED, AudioAssetStatus.GENERATING},
-            "failed": {AudioAssetStatus.FAILED},
-            "generated": {AudioAssetStatus.GENERATED},
-            "approved": {AudioAssetStatus.APPROVED},
-            "published": {AudioAssetStatus.PUBLISHED},
+        # One current asset per slot; older successful renditions are not extra work.
+        unique={}
+        for row in rows:unique.setdefault((row[0].card_id,row[0].slot_key),row)
+        cards={}
+        for row in unique.values():cards.setdefault(row[0].card_id,[]).append(row)
+        def matches(group):
+            payload=group[0][2] or {};source=payload.get('source',{})
+            if document_type and source.get('document_type')!=document_type:return False
+            if level and (bool(source.get('level')) if level=='none' else source.get('level')!=level):return False
+            text=' '.join(str(value) for value in [payload.get('content',{}).get('grammar'),source.get('display'),*[row[0].source_text for row in group]] if value)
+            return not q.strip() or q.strip().casefold() in text.casefold()
+        cards={key:group for key,group in cards.items() if matches(group)}
+        status_groups={
+            'failed':{AudioAssetStatus.FAILED},
+            'generating':{AudioAssetStatus.QUEUED,AudioAssetStatus.GENERATING},
+            'pending':{AudioAssetStatus.PENDING},
+            'generated':{AudioAssetStatus.GENERATED},
+            'approved':{AudioAssetStatus.APPROVED},
+            'published':{AudioAssetStatus.PUBLISHED},
         }
-        status_counts = {"all": len({asset.card_id for asset, _batch_id, _payload in rows})}
-        for key, values in status_groups.items():
-            status_counts[key] = len({asset.card_id for asset, _batch_id, _payload in rows if asset.status in values})
-        if status:
-            allowed = status_groups.get(status)
-            rows = [row for row in rows if row[0].status in allowed] if allowed else [row for row in rows if row[0].status.value == status]
-        total = len(rows); start = (page - 1) * page_size
-        return {"items": [_asset_payload(asset, batch_id, card_payload)
-                          for asset, batch_id, card_payload in rows[start:start + page_size]],
-                "total": total, "page": page, "page_size": page_size, "status_counts": status_counts}
+        def category(group):
+            return next((key for key,states in status_groups.items() if any(row[0].status in states for row in group)),'pending')
+        categories={key:category(group) for key,group in cards.items()}
+        status_counts={'all':len(cards),**{key:sum(value==key for value in categories.values()) for key in status_groups}}
+        selected=[key for key in cards if not status or status=='all' or categories[key]==status]
+        card_total=len(selected);start=(page-1)*page_size
+        rows=[row for key in selected[start:start+page_size] for row in cards[key]]
+        asset_total=sum(len(cards[key]) for key in selected)
+        return {'items':[_asset_payload(asset,batch_id,payload) for asset,batch_id,payload in rows],
+                'total':asset_total,'asset_total':asset_total,'card_total':card_total,'page':page,'page_size':page_size,
+                'pages':max(1,(card_total+page_size-1)//page_size),'grouped':True,'status_counts':status_counts}
+
 
 
 @router.get("/health")
@@ -139,6 +153,7 @@ def audio_voices(request: Request):
 
 @router.post("/cards/{card_id}/regenerate", status_code=202)
 def regenerate_card(card_id: str, payload: AudioVoiceRequest, request: Request):
+    from uuid import uuid4
     try:
         with request.app.state.session_factory() as session:
             _require_idle(list(session.scalars(select(AudioAsset).where(AudioAsset.card_id==card_id))))
@@ -149,7 +164,7 @@ def regenerate_card(card_id: str, payload: AudioVoiceRequest, request: Request):
             raise HTTPException(409, "所选声音当前不可用")
         preset = AudioPreset(
             model_uuid=voice["model_uuid"], voice_name=voice["voice_name"], style_id=voice["style_id"],
-            preset_version=f"style-{voice['style_id']}-v1",
+            preset_version=f"style-{voice['style_id']}-manual-{uuid4().hex}",
         )
         with request.app.state.session_factory() as session:
             _require_idle(list(session.scalars(select(AudioAsset).where(AudioAsset.card_id==card_id))))

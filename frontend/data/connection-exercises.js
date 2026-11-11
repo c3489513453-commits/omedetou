@@ -54,3 +54,14 @@ export function filterConnectionsByLevel(documentData, grammarDeck, level) {
     .map(card => card.parent_id ?? card.id));
   return Object.freeze(documentData.exercises.filter(exercise => cardIds.has(exercise.cardId)));
 }
+
+
+// Shuffle once when a practice session starts, never while rendering feedback.
+export function shuffleConnectionOptions(exercise, random = Math.random) {
+  const options = [...exercise.options];
+  for (let index = options.length - 1; index > 0; index -= 1) {
+    const target = Math.floor(random() * (index + 1));
+    [options[index], options[target]] = [options[target], options[index]];
+  }
+  return Object.freeze({ ...exercise, options: Object.freeze(options) });
+}

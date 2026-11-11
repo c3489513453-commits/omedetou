@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { renderGrammarCard } from "../components/grammar-card.js";
+import { renderGrammarCard, renderGrammarPreview } from "../components/grammar-card.js";
 import { renderPracticeView } from '../meaning-practice-app.js';
 
 const multiUsageCard = {
@@ -223,11 +223,12 @@ test("omits_the_grammar_kicker", () => {
   assert.doesNotMatch(renderGrammarCard(multiUsageCard), />GRAMMAR</);
 });
 
-test("keeps_source_metadata_out_of_the_card_body", () => {
+test("does not substitute the textbook or material name for exam evidence", () => {
   const html = renderGrammarCard(multiUsageCard);
 
   assert.doesNotMatch(html, /data-role="source"/);
-  assert.doesNotMatch(html, /第三册12课重点语法/);
+  assert.doesNotMatch(html, /data-role="grammar-source"/);
+  assert.doesNotMatch(html, /教材：|来源：|第三册12课重点语法<\//);
 });
 
 test("merges_notes_into_swipeable_example_panel", () => {
@@ -259,12 +260,13 @@ test("removes_card_corner_decorations", () => {
   assert.doesNotMatch(html, /grammar-card__marker/);
 });
 
-test('hidden reading preserves source data and the available title audio control', () => {
+test('full details always show reading while the preview respects hidden reading', () => {
   const card = structuredClone(multiUsageCard);
   card.audio = { title: { url: '/title.mp3' } };
   const before = structuredClone(card);
   const html = renderGrammarCard(card, { show_reading: false, sound_enabled: true, volume: 70 });
-  assert.doesNotMatch(html, /data-role="grammar-reading"/);
+  assert.match(html, /data-role="grammar-reading"/);
+  assert.doesNotMatch(renderGrammarPreview(card,{show_reading:false}),/data-role="grammar-reading"/);
   assert.match(html, /data-role="grammar-audio"[^>]*data-audio-url="\/title.mp3"/);
   assert.deepEqual(card, before);
   assert.match(renderGrammarCard(card, { show_reading: true }), /data-role="grammar-reading"/);
@@ -290,8 +292,24 @@ test('embedded meaning questions and detail cards receive reading preferences wi
   const before = structuredClone(session);
   for (const kind of ['question', 'review', 'history-review']) {
     const html = renderPracticeView({ kind, session, question }, { embedded: true, preferences: { show_reading: false } });
-    assert.doesNotMatch(html, /class="practice-reading"|data-role="grammar-reading"/);
+    if(kind==='question')assert.doesNotMatch(html, /class="practice-reading"|data-role="grammar-reading"/);
+    else assert.match(html,/data-role="grammar-reading"/);
     assert.match(html, /～にしても/);
   }
   assert.deepEqual(session, before);
+});
+
+test('details place a parent-grammar favorite beside the title and show level/exam evidence safely',()=>{
+ const card=structuredClone(multiUsageCard);card.parent_id=card.id;card.id+='__usage_2';
+ card.source={book_title:'考试教材',display:'第三课',level:'N1',exam_frequency:{count:4,sources:['N5-2017.7真题','<出处>']}};
+ const html=renderGrammarCard(card,{show_reading:false},{favorite:{selected:true}});
+ assert.match(html,/data-role="grammar-favorite"/);assert.match(html,/data-favorite-card="card_a82f06c01931"/);
+ assert.match(html,/aria-pressed="true"/);assert.match(html,/N1/);assert.match(html,/考过 4 次/);
+ assert.match(html,/N5-2017.7真题/);assert.match(html,/&lt;出处&gt;/);
+ assert.doesNotMatch(html,/教材：|来源：|考试教材<\//);
+ assert.match(html,/class="grammar-reading-meta-row"[\s\S]*data-role="grammar-reading"[\s\S]*data-role="grammar-source"/);
+ assert.ok(html.indexOf('data-role="grammar-favorite"')<html.indexOf('data-role="grammar-reading-row"'));
+ assert.ok(html.indexOf('data-role="grammar-source"')<html.indexOf('grammar-card__content'));
+ const privateCard={...card,source:{book_title:'private:do-not-show',level:null}};
+ assert.doesNotMatch(renderGrammarCard(privateCard),/private:do-not-show<\/p>|未提供|未标注等级/);
 });

@@ -46,6 +46,9 @@ def require_released_question(db,practice,question_id,user_id):
     from ..grammar_release import released_connections
     if practice.practice_type=='meaning':
         card=db.get(Card,question_id.split('::',1)[0])
+        from ..learning_modes import enabled
+        if card and not enabled(learning_card_payload(db,card),'meaning'):
+            raise PracticeProgressError('此语法未开放含义练习')
     else:
         exercise=db.get(ConnectionExercise,question_id)
         card=db.get(Card,exercise.candidate.card_id) if exercise else None
@@ -99,7 +102,8 @@ def start_or_resume_practice(payload: StartPracticeRequest, request: Request, co
             cards = [c for c in learning_cards(request)['cards'] if (c['source'].get('book_title') or c['source'].get('display') or '').strip() == payload.book_title.strip()
                      and (not payload.levels or not c['source'].get('level') or c['source'].get('level') in payload.levels)]
             if payload.practice_type == 'meaning':
-                allowed = {f'{c["id"]}::{i}' for c in cards for i in range(len(c['content']['usages']))}
+                from ..learning_modes import enabled
+                allowed = {f'{c["id"]}::{i}' for c in cards if enabled(c,'meaning') for i in range(len(c['content']['usages']))}
             else:
                 ids = {c['id'] for c in cards}
                 allowed = {e['exercise_id'] for e in learning_connection_exercises(request)['exercises'] if e['source']['card_id'] in ids}

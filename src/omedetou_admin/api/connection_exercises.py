@@ -22,7 +22,7 @@ class ExerciseDraftRequest(BaseModel):
 
 def _candidate(item, card):
     usage = card.published_payload["content"]["usages"][item.usage_index]
-    return {"id":item.id,"card_id":item.card_id,"source_usage_key":item.source_usage_key,"usage_index":item.usage_index,"status":item.status,"grammar":card.published_payload["content"]["grammar"],"connection":usage.get("connection"),"example_ja":(usage.get("example") or {}).get("ja"),"source":card.published_payload.get("source",{}),"import_batch_id":item.import_batch_id}
+    return {"id":item.id,"card_id":item.card_id,"source_usage_key":item.source_usage_key,"usage_index":item.usage_index,"status":item.status,"exercise_id":item.exercise.id if item.exercise else None,"grammar":card.published_payload["content"]["grammar"],"connection":usage.get("connection"),"example_ja":(usage.get("example") or {}).get("ja"),"source":card.published_payload.get("source",{}),"import_batch_id":item.import_batch_id}
 
 def _exercise_payload(session, item):
     if not item.versions:

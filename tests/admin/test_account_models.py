@@ -45,7 +45,7 @@ def test_normalized_email_unique_but_legacy_credentials_nullable(account_session
         account_session.commit()
 
 
-def test_one_session_per_user_and_hash_only_credentials(account_session):
+def test_device_sessions_share_user_but_keep_unique_hashed_credentials(account_session):
     require_account_models()
     now = datetime.now(timezone.utc)
     account_session.add(models.UserSession(user_id="user-a", session_token_hash="session-hash", csrf_token_hash="csrf-hash", expires_at=now + timedelta(days=30)))
@@ -56,6 +56,11 @@ def test_one_session_per_user_and_hash_only_credentials(account_session):
     columns = set(models.UserSession.__table__.columns.keys())
     assert not {"session_token", "csrf_token"} & columns
     account_session.add(models.UserSession(user_id="user-a", session_token_hash="other-hash", csrf_token_hash="other-csrf", expires_at=now))
+    account_session.add(models.UserSession(user_id="user-a", session_token_hash="third-hash", csrf_token_hash="third-csrf", expires_at=now + timedelta(days=30)))
+    account_session.commit()
+    assert len(account_session.scalars(select(models.UserSession)).all()) == 3
+    # Capacity is serialized by AuthService; credentials remain unique in SQL.
+    account_session.add(models.UserSession(user_id="user-a", session_token_hash="session-hash", csrf_token_hash="new-csrf", expires_at=now))
     with pytest.raises(IntegrityError):
         account_session.commit()
 

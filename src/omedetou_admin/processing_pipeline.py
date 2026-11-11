@@ -6,7 +6,7 @@ from jsonschema import ValidationError
 from omedetou_cards.candidate import check_candidate, extract_candidate_json
 from omedetou_cards.finalize import finalize_document
 from omedetou_cards.highlights import enrich_card_highlights
-from omedetou_cards.reading import enrich_card_readings
+from omedetou_cards.reading import enrich_card_readings, example_reading_advisory
 from omedetou_cards.schema import validate_document
 from omedetou_cards.scanned_context import partition_scanned_candidate
 
@@ -91,13 +91,29 @@ class ProcessingPipeline:
                 if errors: raise ValueError("Dify 候选 JSON 校验失败：" + "；".join(error.message for error in errors[:3]))
                 candidate = checked
             generated_at = job.updated_at.astimezone().isoformat(timespec="seconds")
+            if not candidate.get('cards') and not (review_candidate or {}).get('cards'):
+                raise ValueError('未提取到可导入的语法，未创建卡片。请检查识别结果是否包含正文、表格内容及语法含义，再重新处理。')
             document_identity = {
                 "title": envelope["document"]["title"],
                 "type": envelope["document"]["type"],
             }
+            capability_notes = []
+            if private or job.auto_complete:
+                from .source_capabilities import optional_source_warning
+                for extracted in candidate.get('cards', []) + (review_candidate or {}).get('cards', []):
+                    review = extracted.get('review') or {}
+                    optional = [issue for issue in review.get('issues', []) if optional_source_warning(issue, extracted)]
+                    if optional:
+                        review['issues'] = [issue for issue in review.get('issues', []) if issue not in optional]
+                        if not review['issues']:
+                            review['status'] = 'ready'
+                        capability_notes.append({'grammar': extracted.get('content', {}).get('grammar'), 'issues': optional})
             final, stats = finalize_document(document_identity, [candidate], generated_at)
             for card in final["cards"]:
                 card["source"]["book_title"] = job.book_title or job.document_title
+                if private or job.auto_complete:
+                    from .source_capabilities import infer_learning_modes
+                    card['source']['learning_modes'] = infer_learning_modes(card)
                 if private:
                     from omedetou_cards.ids import build_card_id
                     card["id"] = build_card_id(card["source"], card["content"]["grammar"], card["content"].get("variants", []))
@@ -122,12 +138,16 @@ class ProcessingPipeline:
                         f"reading:{issue.code}: {issue.message}" for issue in reading_issues
                     )
                     enriched_card["review"]["issues"] = list(dict.fromkeys(enriched_card["review"]["issues"]))
-                    enriched_card["review"]["status"] = "needs_review"
+                    if any(not example_reading_advisory(f"reading:{issue.code}: {issue.message}") for issue in reading_issues):
+                        enriched_card["review"]["status"] = "needs_review"
                 enriched_review_cards.append(enriched_card)
+                if private or job.auto_complete:
+                    from .source_capabilities import infer_learning_modes
+                    enriched_card['source']['learning_modes'] = infer_learning_modes(enriched_card)
             review_candidate["cards"] = enriched_review_cards
             valid_cards = []
             for card in final["cards"]:
-                if any(str(issue).startswith(("reading:", "highlight:")) for issue in card.get("review", {}).get("issues", [])):
+                if any(str(issue).startswith(("reading:", "highlight:")) and not example_reading_advisory(issue) for issue in card.get("review", {}).get("issues", [])):
                     review_candidate["cards"].append(card)
                     continue
                 try:
@@ -159,6 +179,8 @@ class ProcessingPipeline:
             imported = CardService(session).import_document(final, filename=source_record.filename, allow_candidate=True, source_file_id=source_record.id, import_batch_id=batch.id, commit=False)
             review_import = CardService(session).import_document(review_candidate, filename=source_record.filename, allow_candidate=True, source_file_id=source_record.id, import_batch_id=batch.id, commit=False) if review_count else None
             result = {**{key:value for key,value in (job.result_summary or {}).items() if key in {'input_check','input_check_override'}}, "imported": imported.imported + (review_import.imported if review_import else 0), "issues": imported.issues + (review_import.issues if review_import else 0), "conflicts": imported.conflicts + (review_import.conflicts if review_import else 0), "formal_cards": len(final["cards"]), "review_candidates": review_count, **stats}
+            if private or job.auto_complete:
+                result['capability_notes'] = capability_notes
             job.result_summary = result; job.last_safe_stage = "imported"; job.error_summary = None
             job.status = JobStatus.WAITING_REVIEW if result["issues"] or review_count or stats["review_count"] else JobStatus.COMPLETED
             if private or job.auto_complete:
@@ -174,16 +196,16 @@ class ProcessingPipeline:
                         continue
                     try:
                         from .grammar_release import ensure_release
-                        release=ensure_release(session,card,auto_release=private,preserve_live=False)
+                        release=ensure_release(session,card,auto_release=True,preserve_live=False)
                         CardService(session).publish(card.id)
                         release.prepared_version=card.version_number
                         published += 1
                     except Exception as exc:
-                        failures.append(str(exc))
-                job.result_summary = {**result, "published": published}
+                        failures.append({'card_id': card.id, 'error': str(exc)})
+                job.result_summary = {**result, "published": published, "publication_failures": failures}
                 if failures or review_count or result["conflicts"] or published != len(final["cards"]) or not published:
                     job.status = JobStatus.FAILED
-                    job.error_summary = "部分内容未通过校验，请检查资料后重新处理。" + ("；".join(failures[:2]) if failures else "")
+                    job.error_summary = f"已准备 {published} 条语法，其余内容需核对；已就绪语法会独立发布。" + ("；".join(item['error'] for item in failures[:2]) if failures else "")
                 else:
                     job.status = JobStatus.COMPLETED
                 if private:

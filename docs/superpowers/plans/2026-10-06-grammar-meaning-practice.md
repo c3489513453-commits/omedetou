@@ -271,4 +271,3 @@
   git add docs/frontend/features/grammar-meaning-practice.md docs/project-complete-handoff-2026-09-29.md
   git commit -m "docs: hand off grammar meaning practice"
   ```
-

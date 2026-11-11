@@ -140,7 +140,8 @@ test("review uses the shared detail header and concise continuation copy", () =>
   assert.match(html, /日本語が話せるようになった/);
   assert.match(html, /data-role="top-bar"/);
   assert.match(html, /learning-progress__value[^>]*>0\/1</);
-  assert.doesNotMatch(html, /复习知识卡|>N2</);
+  assert.doesNotMatch(html, /复习知识卡/);
+  assert.match(html, /class="grammar-level">N2</);
   assert.match(html, /aria-label="退出练习"/);
   assert.doesNotMatch(html, /继续练习这个语法/);
   assert.doesNotMatch(html, />下一题</);
@@ -154,7 +155,8 @@ test("history review shows the completed card and returns to the current practic
   assert.match(html, /aria-label="退出练习"/);
   assert.match(html, /data-role="top-bar"/);
   assert.match(html, /learning-progress__value[^>]*>0\/1</);
-  assert.doesNotMatch(html, /复习知识卡|>N2</);
+  assert.doesNotMatch(html, /复习知识卡/);
+  assert.match(html, /class="grammar-level">N2</);
 });
 
 test("completion centers the Japanese message with a pink greeting and one home action", () => {

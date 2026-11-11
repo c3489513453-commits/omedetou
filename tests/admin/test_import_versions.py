@@ -92,11 +92,9 @@ def test_legacy_v1_document_imports_with_blocking_reading_issues(db_session) -> 
     card = db_session.get(Card, "card_a82f06c01931")
     issues = db_session.scalars(select(ReviewIssue).order_by(ReviewIssue.issue_type)).all()
     assert result.imported == 1
-    assert result.issues == 4
+    assert result.issues == 2
     assert card.workflow_status == WorkflowStatus.HAS_ISSUES
     assert [item.issue_type for item in issues] == [
-        "example_reading_missing",
-        "example_reading_missing",
         "grammar_highlight_legacy_missing",
         "grammar_reading_missing",
     ]

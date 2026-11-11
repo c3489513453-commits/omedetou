@@ -157,3 +157,32 @@ def test_admin_startup_preserves_archived_audio_history_and_files(runtime_root):
     with restarted.state.session_factory() as db:
         assert db.get(AudioAsset,ident).status==AudioAssetStatus.ARCHIVED
     assert file.read_bytes()==b'historical audio'
+
+
+def test_example_reading_is_optional_but_title_reading_is_required(db_session):
+    from omedetou_admin.grammar_workflow import _validation_errors
+    book,card,candidate,assets=scoped_ready(db_session)
+    for value in (None,'',' '):
+        payload=copy.deepcopy(card.draft_payload)
+        payload['content']['usages'][0]['example']['reading']=value
+        card.draft_payload=payload
+        assert not _validation_errors(card)
+    del payload['content']['usages'][0]['example']['reading']
+    card.draft_payload=payload
+    assert not _validation_errors(card)
+    payload['content']['reading']=''
+    card.draft_payload=payload
+    errors=_validation_errors(card)
+    assert errors and any('语法标题 reading' in e for e in errors)
+    assert all(len(e)<180 for e in errors)
+
+
+def test_workflow_projects_exam_evidence_from_current_saved_source_without_filling_missing_fields(db_session):
+    book,card,candidate,assets=scoped_ready(db_session)
+    for frequency in ({'count':3},{'sources':['N5-2017.7真题']},{'count':0,'sources':['N1-2020.12真题']}):
+        payload=copy.deepcopy(card.draft_payload)
+        payload['source']['exam_frequency']=frequency
+        card.draft_payload=payload;db_session.commit()
+        row=grammar_issues(db_session,book,card_id=card.id)['items'][0]
+        assert row['exam_frequency']==frequency
+        assert db_session.get(Card,card.id).draft_payload['source']['exam_frequency']==frequency

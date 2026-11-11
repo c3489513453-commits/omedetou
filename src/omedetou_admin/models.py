@@ -405,7 +405,7 @@ class UserSession(Base):
     __tablename__ = "user_sessions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[str] = mapped_column(ForeignKey("learning_users.id", ondelete="CASCADE"), unique=True, index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("learning_users.id", ondelete="CASCADE"), index=True)
     session_token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     csrf_token_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
@@ -446,6 +446,13 @@ class UserPreference(Base):
     autoplay_example_audio: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
     theme: Mapped[str] = mapped_column(String(16), default="system", server_default="system")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class GrammarFavorite(Base):
+    __tablename__ = "grammar_favorites"
+    user_id: Mapped[str] = mapped_column(ForeignKey("learning_users.id", ondelete="CASCADE"), primary_key=True)
+    card_id: Mapped[str] = mapped_column(String(17), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
 class UserWrongAnswer(Base):
@@ -537,6 +544,7 @@ class Textbook(Base):
     color: Mapped[str] = mapped_column(String(7), default="#687e87")
     levels: Mapped[list[str]] = mapped_column(JSON, default=list)
     upload_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    listed: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("1"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 

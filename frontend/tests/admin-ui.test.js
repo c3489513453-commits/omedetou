@@ -44,9 +44,23 @@ test('complete review renders every usage, source, issue, and explicit empty val
   assert.match(html, /语法 reading/); assert.match(html, /例句 reading/); assert.match(html, /れいぶん/);
 });
 
-test('knowledge list controls expose approved filters without edited-pending shortcut', async () => {
+test('card audit displays extracted exam counts and sources without an editable statistics form',()=>{
+  const render=frequency=>renderCompleteCardFields({content:{usages:[]},source:{exam_frequency:frequency}});
+  const both=render({count:4,sources:['N5-2017.7真题','<N1出处>']});
+  assert.match(both,/考试信息/);assert.match(both,/考过次数/);assert.match(both,/4 次/);
+  assert.match(both,/N5-2017.7真题/);assert.match(both,/&lt;N1出处&gt;/);
+  assert.doesNotMatch(both,/<input[^>]*exam|start_year|end_year/);
+  const countOnly=render({count:0});
+  assert.match(countOnly,/0 次/);assert.match(countOnly,/考试出处<\/dt><dd>未提供/);
+  const sourcesOnly=render({sources:['N5-2017.7真题']});
+  assert.match(sourcesOnly,/考过次数<\/dt><dd>未提供/);assert.doesNotMatch(sourcesOnly,/0 次/);
+  assert.doesNotMatch(render(undefined),/考试信息/);
+  assert.doesNotMatch(render({}),/考试信息/);
+});
+
+test('knowledge list controls expose every status so counts reconcile with all cards', async () => {
   const { LIST_FILTERS } = await import('../../src/omedetou_admin/static/components.js');
-  assert.deepEqual(LIST_FILTERS.statuses.map(item => item.value), ['', 'has_issues', 'pending_review', 'archived', 'published']);
+  assert.deepEqual(LIST_FILTERS.statuses.map(item => item.value), ['', 'has_issues', 'pending_review', 'edited_pending_confirmation', 'processing_failed', 'archived', 'published']);
   assert.deepEqual(LIST_FILTERS.sources.map(item => item.value), ['', 'ordinary_pdf', 'scanned_pdf', 'xmind']);
 });
 
@@ -111,9 +125,11 @@ test('cards route no longer exposes or binds JSON importing', () => {
   assert.match(cards, /cardBatchNotice/);
 });
 
-test('connection exercises and puzzle navigation follow the grouped knowledge tools', () => {
+test('sidebar places source tools in their requested sections', () => {
   const html = readFileSync(new URL('../../src/omedetou_admin/static/index.html', import.meta.url), 'utf8');
-  assert.match(html, /资料解析<\/a><a href="#\/textbooks">教材管理<\/a><\/div><a href="#\/connections">[^<]*接续练习<\/a><a href="#\/puzzles">[^<]*拼图<\/a><a href="#\/audio">[^<]*音频管理/);
+  assert.match(html, /基础资料<\/span><a href="#\/cards">[^<]*知识卡片<\/a><a href="#\/connections">[^<]*接续练习<\/a><a href="#\/audio">[^<]*音频管理/);
+  assert.match(html, /解析管理<\/span><a href="#\/processing">资料解析<\/a><a href="#\/textbooks">教材管理/);
+
 });
 
 test('audio batch generation uses the selected voice and text saving does not generate', () => {
@@ -220,13 +236,21 @@ test('each usage card can be removed while the last usage is protected', () => {
   assert.match(single, /data-remove-usage="0" disabled/);
 });
 
-test('source editor and usage cards share one horizontal workspace', () => {
-  const css = readFileSync(new URL('../../src/omedetou_admin/static/styles.css', import.meta.url), 'utf8');
+test('source editor and a single numbered usage panel fit inside the available page width', () => {
+  const css = readFileSync(new URL('../../src/omedetou_admin/static/card-detail.css', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../../src/omedetou_admin/static/app.js', import.meta.url), 'utf8');
-  assert.match(css, /\.editor-workspace\s*\{[^}]*display:flex/);
-  assert.match(css, /\.source-editor\s*\{[^}]*width:320px/);
-  assert.match(css, /\.source-editor-grid\s*\{[^}]*grid-template-columns:1fr/);
-  assert.match(app, /class="editor-workspace"[^>]*>\$\{renderSourceEditor/);
+  assert.match(css, /\.detail-columns\s*\{[^}]*grid-template-columns:minmax/);
+  assert.match(css, /\.usage-editor-card\[hidden\]/);
+  assert.match(app, /class="card-metadata-column"/);
+  assert.match(app, /bindUsageCardTabs/);
+});
+
+test('multiple usage editors have numbered tabs and keep all fields in the form',()=>{
+ const html=renderUsageEditorCards('～とする','とする',[],[{meaning:'看成',example:{}},{meaning:'假如',example:{}},{meaning:'决定',example:{}}]);
+ assert.match(html,/role="tablist" aria-label="选择知识卡片"/);
+ assert.match(html,/data-usage-tab="2"[^>]*>3<\/button>/);
+ assert.match(html,/data-usage-index="1"[^>]*hidden/);
+ for(const index of [0,1,2])assert.ok(html.includes(`name="usage-${index}-meaning"`));
 });
 
 test('deleting a database card advances within the frozen review queue', () => {
@@ -377,11 +401,21 @@ test('highlight preview escapes malformed group values and malformed shapes rema
   assert.match(malformedItem, /data-add-highlight="0"/);
 });
 
-test('highlight surface field is derived from the manual range', () => {
+test('highlight surface starts from its range and permits direct text editing', () => {
   const html = renderUsageEditorCards('～例', '～れい', [], [
     { meaning: '示例', example: { ja: '部屋の中にテレビもあれば、冷蔵庫もあります。', highlights: [
       { kind: 'grammar', group: 0, start: 9, end: 12, surface: 'ああれば' },
     ] } },
   ]);
-  assert.match(html, /data-highlight-field="surface"[^>]*value="あれば"[^>]*readonly/);
+  assert.match(html, /data-highlight-field="surface"[^>]*value="あれば"/);
+  assert.doesNotMatch(html, /data-highlight-field="surface"[^>]*readonly/);
+});
+
+
+test('example reading editor is optional and explains original Japanese audio synthesis', () => {
+ const html=renderUsageEditorCards('文法','ぶんぽう',[],[{meaning:'含义',connection:'接续',collocations:[],example:{ja:'例文です。',reading:null,zh:'例句',highlights:[]},notes:null}]);
+ assert.doesNotMatch(html,/reading-field-missing/);
+ assert.match(html,/选填，留空不影响审核/);
+ assert.match(html,/例句音频使用日文原文合成/);
+ assert.match(html,/aria-describedby="example-reading-hint-0"/);
 });

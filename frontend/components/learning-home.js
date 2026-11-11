@@ -22,18 +22,23 @@ function renderBook(book, selectedLevels) {
   const title = escapeHtml(book.title ?? book.display);
   const levels = new Set(book.levels ?? []);
   const selected = new Set(selectedLevels);
-  const completed = Number(book.completed) || 0;
-  const total = Number(book.total) || 0;
+  const completed = Number(book.grammar_completed ?? book.completed) || 0;
+  const total = Number(book.grammar_total ?? book.total) || 0;
+  const remaining = Number(book.grammar_remaining ?? Math.max(0, total - completed)) || 0;
+  const dailyGoal = Number(book.daily_target ?? book.daily_goal) || 0;
+  const dailyCompleted = Number(book.daily_completed) || 0;
+  const dailyReached = dailyGoal > 0 && dailyCompleted >= dailyGoal;
   const percent = total > 0 ? Math.max(0, Math.min(100, Math.round(completed / total * 100))) : 0;
   const round = escapeHtml(book.round ?? 1);
   const state = book.finished || (total > 0 && completed >= total) ? '本轮完成' : completed > 0 ? '进行中' : '待开始';
   return `<section class="learning-book-feature" aria-label="当前教材">
     <span class="learning-book-feature__status">${state} · 第 ${round} 轮</span>
-    <div class="learning-book-feature__cover">${book.color || book.custom ? renderTextbookCover(book, true) : book.display === '蓝宝书' ? '<span class="learning-book-feature__cover-art"><img src="./assets/learning/lanbaoshu-cover.png" alt="蓝宝书封面" width="341" height="450"></span>' : renderTextbookCover(book, true)}</div>
+    <button type="button" class="learning-book-feature__cover" data-route="grammar-list" aria-label="查看${title}的语法列表">${book.color || book.custom ? renderTextbookCover(book, true) : book.display === '蓝宝书' ? '<span class="learning-book-feature__cover-art"><img src="./assets/learning/lanbaoshu-cover.png" alt="蓝宝书封面" width="341" height="450"></span>' : renderTextbookCover(book, true)}</button>
     <div class="learning-book-feature__details">
       <div class="learning-book-feature__heading"><h2 title="${title}">${title}</h2><button type="button" data-action="switch-book" aria-label="修改教材与学习计划">修改 ›</button></div>
-      <div class="learning-book-feature__summary"><span class="learning-book-feature__round">Round ${round}</span><span class="learning-book-feature__count">${completed} / ${total} 张</span></div>
+      <div class="learning-book-feature__summary"><span class="learning-book-feature__round">Round ${round}</span><span class="learning-book-feature__count">${completed} / ${total} ${book.grammar_total === undefined ? '张' : '条'}</span><span class="learning-book-feature__remaining">剩余 ${remaining} 条</span></div>
       <div class="learning-book-feature__progress" role="progressbar" aria-label="综合学习进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div>
+      <div class="learning-book-feature__daily-goal" role="status" data-daily-goal-complete="${dailyReached}" aria-label="今日已完成 ${dailyCompleted} 条语法，目标 ${dailyGoal} 条${dailyReached ? '，目标已达成' : ''}"><span class="daily-goal__circle" aria-hidden="true">${dailyReached ? '<svg class="daily-goal__check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 8 3 3 7-7"/></svg>' : ''}</span><span>今日 ${dailyCompleted} / ${dailyGoal} 条</span></div>
       <div class="learning-book-feature__levels" role="group" aria-label="预选本书的等级语法">${VALID_LEVELS.map(level => `<button type="button" data-book-level="${level}" aria-pressed="${selected.has(level)}" aria-label="预选 ${level} 语法"${levels.has(level) ? "" : " disabled"}>${level}</button>`).join("")}</div>
     </div>
   </section>`;

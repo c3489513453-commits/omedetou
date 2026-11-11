@@ -3,32 +3,21 @@ from omedetou_admin.comprehensive import create_round, current_task, advance_rou
 def step(s, correct=True, now=100):
     return advance_round(s, current_task(s, now), correct, now)
 
-def test_card_precedes_meaning_then_connection_and_wrong_retries_only_failed_task():
-    for correct in (True, False):
-        s = create_round(['a'])
-        assert current_task(s, 100)['kind'] == 'card'
+def test_wrong_answers_stay_on_current_stage_until_correct():
+    s = step(create_round(['a', 'b']))
+    for kind in ('meaning', 'connection'):
+        task = current_task(s, 100)
+        assert task['kind'] == kind and task['unit'] == 'a'
+        for _ in range(2):
+            s = step(s, False)
+            assert current_task(s, 100) == task
+            assert completed_units(s) == 0
+            assert f'a:{kind}' not in s['passed']
         s = step(s)
-        assert current_task(s, 100)['kind'] == 'meaning'
-        s = step(s, correct)
-        assert current_task(s, 100)['kind'] == 'connection'
-        s = step(s)
-        assert completed_units(s) == int(correct)
-        if not correct:
-            assert current_task(s, 100)['kind'] == 'meaning'
-            s = step(s)
-        assert round_finished(s)
-
-
-def test_wrong_connection_moves_to_tail_without_waiting():
-    s = create_round(['a', 'b', 'c', 'd'])
-    s = step(step(step(s)), False)
-    assert current_task(s, 100)['unit'] == 'b'
-    assert current_task(s, 100)['kind'] == 'card'
-    for _ in range(9): s = step(s)
-    assert completed_units(s) == 3
-    assert current_task(s, 100)['unit'] == 'a'
-    s = step(s)
-    assert completed_units(s) == 4
+    assert completed_units(s) == 1
+    assert current_task(s, 100) == {'unit': 'b', 'kind': 'card'}
+    for _ in range(3): s = step(s)
+    assert round_finished(s)
 
 
 def test_resumed_legacy_retry_ignores_old_time_and_gap_gates():
@@ -37,8 +26,10 @@ def test_resumed_legacy_retry_ignores_old_time_and_gap_gates():
     assert current_task(s, 100)['kind'] == 'card'
     s = step(s)
     s = step(s, False)
-    s = step(s)
     assert current_task(s, 100)['kind'] == 'meaning'
+    s = step(s)
+    assert current_task(s, 100)['kind'] == 'connection'
+
 
 def test_api_saves_resume_conflicts_and_isolates_users(monkeypatch):
     from test_practice_api import client
@@ -118,3 +109,27 @@ def test_legacy_post_meaning_card_finishes_without_losing_progress():
     s = step(s)
     assert completed_units(s) == 1
     assert current_task(s, 100) == {'unit': 'b', 'kind': 'card'}
+
+
+def test_api_wrong_attempts_resume_same_question_and_only_correct_advances(monkeypatch):
+    from test_practice_api import client
+    from omedetou_admin.api import comprehensive as api
+    monkeypatch.setattr(api, 'manifest', lambda request, title: (['a', 'b'], {'a':'e1', 'b':'e2'}))
+    c = client(); c.app.include_router(api.router)
+    state = c.post('/api/learning/comprehensive/start', json={'book_title':'Book'}).json()
+    def answer(correct):
+        response = c.post('/api/learning/comprehensive/answer', json={
+            'book_title':'Book', 'version':state['version'], 'unit':state['task']['unit'],
+            'kind':state['task']['kind'], 'correct':correct})
+        assert response.status_code == 200
+        return response.json()
+    state = answer(True)
+    for kind in ('meaning', 'connection'):
+        for _ in range(2):
+            state = answer(False)
+            resumed = c.post('/api/learning/comprehensive/start', json={'book_title':'Book'}).json()
+            assert resumed['task']['unit'] == 'a' and resumed['task']['kind'] == kind
+            assert resumed['completed'] == 0 and resumed['round'] == 1
+            assert resumed['version'] == state['version']
+        state = answer(True)
+    assert state['completed'] == 1 and state['task']['unit'] == 'b'

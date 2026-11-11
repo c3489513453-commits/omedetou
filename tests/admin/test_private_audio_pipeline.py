@@ -163,6 +163,10 @@ def test_upload_to_private_ready_runs_grammar_connections_and_default_audio(runt
         assert connections and audio
         with app.state.session_factory() as db:
             ConnectionJobService(db,app.state.connection_dify_client).run_next()
+        if public:
+            # Public catalogue listing is independent of generation/release.
+            from omedetou_admin.models import Textbook
+            with app.state.session_factory.begin() as db:db.get(Textbook,book['id']).listed=True
         midway=client.get('/api/learning/textbooks').json()['items'][0]
         # Components are production-ready independently, but neither public nor
         # private learners may see an incomplete grammar release.
@@ -179,19 +183,9 @@ def test_upload_to_private_ready_runs_grammar_connections_and_default_audio(runt
             assert midway['status']!='ready'
         with app.state.session_factory() as db:
             AudioJobService(db,app.state.tts_engine,app.state.audio_storage).run(audio[0])
-        if public:
-            assert client.get('/api/learning/cards').json()['cards']==[]
-            assert client.get(f'/api/processing-jobs/{job_id}').json()['full_workflow']['status']=='waiting_review'
-            with app.state.session_factory() as db:
-                produced=db.scalar(select(Card));card_id=produced.id;version=produced.version_number
-                release=db.get(GrammarRelease,card_id)
-                assert release.live_snapshot is None and release.auto_release is False
-            released=client.post(f'/api/textbooks/{book["id"]}/cards/{card_id}/workflow-action',json={'action':'publish_grammar','expected_version':version})
-            assert released.status_code==200,released.text
-        else:
-            with app.state.session_factory() as db:
-                produced=db.scalar(select(Card));release=db.get(GrammarRelease,produced.id)
-                assert release.auto_release is True and release.live_snapshot
+        with app.state.session_factory() as db:
+            produced=db.scalar(select(Card));release=db.get(GrammarRelease,produced.id)
+            assert release.auto_release is True and release.live_snapshot
         assert len(client.get('/api/learning/cards').json()['cards'])==1
         done=client.get('/api/learning/textbooks').json()['items'][0]
         assert done['status']=='ready' and done['audio_status']=='ready'

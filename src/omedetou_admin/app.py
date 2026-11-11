@@ -21,6 +21,7 @@ from .auth_service import AuthError, AuthService
 from .api.cards import router as cards_router
 from .api.dashboard import router as dashboard_router
 from .api.learning import router as learning_router
+from .api.grammar_library import router as grammar_library_router
 from .api.processing import router as processing_router
 from .api.integrations import router as integrations_router
 from .api.source_management import router as source_management_router
@@ -155,7 +156,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     routers = [imports_router, auth_router, me_router, cards_router, dashboard_router,
-               learning_router, processing_router, integrations_router, source_management_router, grammar_workflow_router,
+               learning_router, grammar_library_router, processing_router, integrations_router, source_management_router, grammar_workflow_router,
                connection_exercises_router, audio_router, practice_router, puzzles_router,
                puzzle_assets_router, users_router, textbooks_router]
     if local_admin and active_settings.mail_backend == "filesystem":

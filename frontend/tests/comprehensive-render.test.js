@@ -61,7 +61,7 @@ test('comprehensive detail advances only on a rightward swipe and guards duplica
   swipe(300,80); assert.equal(answers.length,0);
   swipe(80,300); swipe(80,300);
   assert.deepEqual(answers,[{book_title:'教材',version:7,unit:'card0::0',kind:'card',correct:false}]);
-  finish({...state,task:null});
+  finish({...state,completed:4,finished:true,task:null});
   await new Promise(resolve=>setImmediate(resolve));
   assert.match(root.innerHTML,/練習は終わりました/);
 });
@@ -90,7 +90,7 @@ test('comprehensive swipes back through visited stages and forward to current wi
   const gestures=new Map(), answers=[];
   let answer, html='', option;
   const frame={addEventListener:(name,fn)=>gestures.set(name,fn)};
-  const root={get innerHTML(){return html;},set innerHTML(value){html=value;option={dataset:{optionId:'meaning0'},classList:{add(){}},addEventListener:(name,fn)=>{if(name==='click')answer=fn;}};},querySelector:()=>frame,
+  const root={get innerHTML(){return html;},set innerHTML(value){html=value;option={dataset:{optionId:'card0::0:correct'},classList:{add(){}},addEventListener:(name,fn)=>{if(name==='click')answer=fn;}};},querySelector:()=>frame,
     querySelectorAll:selector=>selector==='[data-option-id]'||selector==='[data-option-id], [data-connection-option-id]'?[option]:[]};
   const state={completed:0,total:4,round:1,version:1,task:{unit:'card0::0',kind:'card'},connections:{'card0::0':'e1'}};
   await mountComprehensive({root,deck:{cards},connections:{exercises:[{id:'e1',cardId:'card0',grammar:'文法0',sentenceBefore:'例文',sentenceAfter:'。',options:[],correctOptionId:'a'}]},bookTitle:'教材',
@@ -126,14 +126,79 @@ test('comprehensive connection summary opens details and right swipe returns to 
   assert.match(root.innerHTML,/connection-question-card/); assert.equal(saves,0);
 });
 
-for (const correct of [true,false]) test(`comprehensive ${correct?'correct':'wrong'} answer provides feedback before saving and advances after pause`, async () => {
+for (const correct of [true,false]) test(`comprehensive ${correct?'correct':'wrong'} answer provides feedback before saving and only correct advances`, async () => {
   let answer, finishPause, saves=0; const sounds=[], classes=[];
   const option={dataset:{optionId:correct?'card0::0:correct':'other'},classList:{add:(...names)=>classes.push(...names)},addEventListener:(_type,fn)=>{answer=fn;}};
   const root={innerHTML:'',querySelector:()=>({addEventListener(){}}),querySelectorAll:selector=>selector==='[data-option-id]'?[option]:[]};
   await mountComprehensive({root,deck:{cards},connections:{exercises:[]},bookTitle:'教材',
-    progress:{startComprehensive:async()=>({completed:0,total:4,round:1,task:{unit:'card0::0',kind:'meaning'}}),answerComprehensive:async()=>{saves++;return {completed:0,total:4,round:1,task:null};}},
+    progress:{startComprehensive:async()=>({completed:0,total:4,round:1,task:{unit:'card0::0',kind:'meaning'}}),answerComprehensive:async()=>{saves++;return {completed:0,total:4,round:1,task:correct?null:{unit:'card0::0',kind:'meaning'}};}},
     preferences:()=>({}),pause:()=>new Promise(resolve=>{finishPause=resolve;}),onAnswerFeedback:value=>sounds.push(value),bindCard(){},onExit(){},onError(error){throw error;}});
   answer(); answer(); assert.deepEqual(sounds,[correct]); assert.equal(saves,0);
   assert.ok(classes.includes(correct?'is-correct':'is-wrong'));
   finishPause(); await new Promise(resolve=>setImmediate(resolve)); assert.equal(saves,1);
+  assert.equal(root.innerHTML.includes('meaning-question-card'), !correct);
+});
+
+
+test('a meaning task without enough choices uses the shared ending without changing progress',async()=>{
+ const handlers=new Map(),starts=[];let completed=0,answers=0;
+ const root={innerHTML:'',querySelector:selector=>({addEventListener:(event,fn)=>handlers.set(selector,fn)}),querySelectorAll:()=>[]};
+ await mountComprehensive({root,deck:{cards:[cards[0]]},connections:{exercises:[]},bookTitle:'教材',
+  progress:{startComprehensive:async(book,restart)=>{starts.push(restart);return {completed:0,total:1,round:1,finished:false,task:{unit:'card0::0',kind:'meaning'}};},answerComprehensive(){answers++;}},
+  preferences:()=>({}),bindCard(){},onExit(){},onComplete(){completed++;},onError(error){throw error;}});
+ assert.match(root.innerHTML,/practice-complete--celebration/);
+ assert.match(root.innerHTML,/練習は終わりました/);
+ assert.match(root.innerHTML,/>返回首页<\/button>/);
+ assert.equal((root.innerHTML.match(/<button /g)||[]).length,1);
+ assert.doesNotMatch(root.innerHTML,/含义选项不足|本轮已完成|暂时无法|data-reload/);
+ assert.deepEqual(starts,[false]);assert.equal(completed,0);assert.equal(answers,0);
+});
+
+test('an unfinished round without a task shares the ending without recording completion',async()=>{
+ let completed=0;
+ const root={innerHTML:'',querySelector:()=>({addEventListener(){}}),querySelectorAll:()=>[]};
+ await mountComprehensive({root,deck:{cards},connections:{exercises:[]},bookTitle:'教材',
+  progress:{startComprehensive:async()=>({completed:2,total:4,round:1,finished:false,missing:2,task:null})},
+  preferences:()=>({}),bindCard(){},onExit(){},onComplete(){completed++;},onError(error){throw error;}});
+ assert.match(root.innerHTML,/practice-complete--celebration/);
+ assert.doesNotMatch(root.innerHTML,/data-reload|尚未就绪/);
+ assert.equal(completed,0);
+});
+
+
+test('a loading failure can still reload textbook content',async()=>{
+ let retry,refreshes=0,starts=0;
+ const root={innerHTML:'',querySelector:()=>({addEventListener:(event,fn)=>retry=fn}),querySelectorAll:()=>[]};
+ await mountComprehensive({root,deck:{cards:[cards[0]]},connections:{exercises:[]},bookTitle:'教材',
+  progress:{startComprehensive:async()=>{starts++;throw new Error('offline');}},
+  preferences:()=>({}),bindCard(){},onExit(){},onReload(){refreshes++;},onError(){return false;}});
+ await retry();assert.equal(refreshes,1);assert.equal(starts,1);
+});
+
+
+test('resuming a later usage still renders the same grouped meaning question',async()=>{
+ const another={...cards[0],id:'card0__usage_2',parent_id:'card0',usage_index:1,content:{...cards[0].content,usages:[{...cards[0].content.usages[0],meaning:'追加含义'}]}};
+ const root={innerHTML:'',querySelector:()=>({addEventListener(){}}),querySelectorAll:()=>[]};
+ await mountComprehensive({root,deck:{cards:[...cards,another]},connections:{exercises:[]},bookTitle:'教材',
+ progress:{startComprehensive:async()=>({completed:0,total:5,finished:false,task:{unit:'card0::1',kind:'meaning'}})},preferences:()=>({}),bindCard(){},onExit(){},onError(error){throw error;}});
+ assert.match(root.innerHTML,/meaning-question-card/);
+ assert.match(root.innerHTML,/含义0；追加含义/);
+ assert.doesNotMatch(root.innerHTML,/練習は終わりました/);
+});
+
+// A completed daily batch uses the shared ending without restarting its round.
+test('completed planned batch shares ending and never restarts an unfinished round', async () => {
+ const calls=[]; let sounds=0;
+ const root={innerHTML:'',querySelector:()=>({addEventListener(){}}),querySelectorAll:()=>[]};
+ await mountComprehensive({root,deck:{cards},connections:{exercises:[]},bookTitle:'教材',progress:{startComprehensive:async(...args)=>{calls.push(args);return {completed:3,total:8,round:4,finished:false,batch_finished:true,task:null};}},preferences:()=>({}),bindCard(){},onComplete(){sounds++;},onExit(){},onError(error){throw error;}});
+ assert.match(root.innerHTML,/練習は終わりました/);
+ assert.equal(sounds,1); assert.equal(calls.length,1); assert.equal(calls[0][1],false);
+ assert.deepEqual(calls[0][2],{newBatch:true});
+});
+
+test('a recovery mount resumes a finished batch without adding work or restarting', async () => {
+ const calls=[]; const root={innerHTML:'',querySelector:()=>({addEventListener(){}}),querySelectorAll:()=>[]};
+ await mountComprehensive({root,deck:{cards},connections:{exercises:[]},bookTitle:'教材',startNewBatch:false,progress:{startComprehensive:async(...args)=>{calls.push(args);return {completed:4,total:4,round:4,finished:true,batch_finished:true,task:null};}},preferences:()=>({}),bindCard(){},onExit(){},onError(error){throw error;}});
+ assert.deepEqual(calls,[['教材',false,{newBatch:false}]]);
+ assert.match(root.innerHTML,/練習は終わりました/);
 });

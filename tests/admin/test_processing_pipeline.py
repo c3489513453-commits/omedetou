@@ -60,3 +60,39 @@ def test_retry_skips_existing_parser_and_dify_artifacts(db_session, runtime_root
         def run(self, *args): raise AssertionError("Dify reran")
     ProcessingPipeline(lambda: db_session, runtime_root, Never(), {"ordinary_pdf": Never()}).run(job.id)
     db_session.expire_all(); assert db_session.get(ProcessingJob, job.id).status == JobStatus.COMPLETED
+
+
+def test_empty_output_is_failed_without_creating_batch(db_session, runtime_root):
+    from sqlalchemy import select, func
+    from omedetou_admin.models import ImportBatch, Card
+    source = SourceFile(filename='table.pdf', stored_path='table.pdf', sha256='c'*64, media_type='application/pdf', size_bytes=3)
+    db_session.add(source); db_session.commit()
+    job, _ = ProcessingService(db_session).create_job(source.id, ProcessingJobCreate(source_file_id=source.id, document_title='表格资料', document_type='ordinary_pdf'))
+    class Adapter:
+        def prepare(self, job, source, root):
+            path=root/'intermediate.json'
+            path.write_text(json.dumps({'document':{'title':'表格资料','type':'ordinary_pdf'},'blocks':[]}),encoding='utf-8')
+            return path
+    class Dify:
+        def run(self, *args): return json.dumps({'chunk_id':'chunk_0001','cards':[]})
+    ident=job.id
+    ProcessingPipeline(lambda:db_session,runtime_root,Dify(),{'ordinary_pdf':Adapter()}).run(ident)
+    saved=db_session.get(ProcessingJob,ident)
+    assert saved.status==JobStatus.FAILED and '未提取到' in saved.error_summary
+    assert db_session.scalar(select(func.count()).select_from(ImportBatch))==0
+    assert db_session.scalar(select(func.count()).select_from(Card))==0
+
+
+def test_legacy_empty_success_can_reparse_without_reusing_empty_artifacts(db_session, runtime_root):
+    source=SourceFile(filename='empty.pdf',stored_path='empty.pdf',sha256='d'*64,media_type='application/pdf',size_bytes=3)
+    db_session.add(source);db_session.commit()
+    job,_=ProcessingService(db_session).create_job(source.id,ProcessingJobCreate(source_file_id=source.id,document_title='旧空任务',document_type='ordinary_pdf'))
+    old=runtime_root/'empty-intermediate.json';old.write_text('{"blocks":[]}',encoding='utf-8')
+    job.status=JobStatus.COMPLETED;job.last_safe_stage='imported';job.result_summary={'imported':0,'card_count':0,'conflicts':0};job.artifact_paths={'intermediate':str(old)};db_session.commit()
+    from omedetou_admin.processing_records import processing_records
+    row=processing_records(db_session)['items'][0]
+    assert row['status']=='failed' and row['can_retry'] and '未提取到语法' in row['error_summary']
+    resumed=ProcessingService(db_session).retry(job.id)
+    assert resumed.status==JobStatus.QUEUED and resumed.last_safe_stage is None
+    assert 'intermediate' not in resumed.artifact_paths
+    assert Path(resumed.artifact_paths['previous_empty_intermediate']).read_text()=='{"blocks":[]}'

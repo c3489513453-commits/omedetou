@@ -77,3 +77,22 @@ def test_multiple_highlight_groups_require_the_declared_existing_group():
     ])
     bad = candidate(); bad["target_highlight_group"] = 3
     assert "target_group_missing" in {issue.code for issue in finalize_candidate(item, bad, analyze_sentence(item.sentence)).issues}
+
+
+def test_operand_inside_full_instance_highlight_can_be_blanked_without_changing_source():
+    import dataclasses
+    original=[{'kind':'grammar','group':0,'start':0,'end':5,'surface':'人によって'}]
+    current=dataclasses.replace(source('人によって、価値観は違う。',original),grammar='名词+によって',connection='名词＋によって')
+    result=finalize_candidate(current,candidate('人',['人','人に','人で','人の']),analyze_sentence(current.sentence))
+    assert result.valid
+    question=result.document['question']
+    assert question['sentence_before']=='' and question['sentence_after']=='によって、価値観は違う。'
+    assert question['grammar_highlights']==[{'kind':'grammar','group':0,'start':1,'end':5,'surface':'によって'}]
+    assert original[0]['surface']=='人によって'
+
+
+def test_embedded_answer_cannot_remove_part_of_the_grammar_itself():
+    import dataclasses
+    text='ことになる。'
+    current=dataclasses.replace(source(text,[{'kind':'grammar','group':0,'start':0,'end':5,'surface':'ことになる'}]),grammar='动词+ことになる')
+    assert not finalize_candidate(current,candidate('こと',['こと','もの','ところ','わけ']),analyze_sentence(text)).valid

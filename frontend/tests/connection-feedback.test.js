@@ -18,5 +18,6 @@ test('connection feedback keeps the existing card, options and event nodes', () 
   assert.equal(options[0].mark.textContent,'×'); assert.equal(options[0].disabled,false);
   updateConnectionFeedback(root,{exercise,selectedOptionId:'b',answeredCorrect:true,saving:true});
   assert.equal(options[0].mark.textContent,''); assert.equal(options[1].mark.textContent,'√');
+  assert.doesNotMatch(footer.innerHTML, /正在保存|<button/);
   assert.ok(options.every(o=>o.disabled)); assert.equal(previous.disabled,true);
 });

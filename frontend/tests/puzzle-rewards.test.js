@@ -65,3 +65,19 @@ test("jigsaw shares the full week width",()=>{const css=readFileSync(new URL("..
 test("all current pieces slice the master image with expanded-edge compensation",()=>{const css=readFileSync(new URL("../styles/app.css",import.meta.url),"utf8");const html=renderPuzzleRewards(data(),view());assert.match(html,/puzzle-piece[^\"]*is-composite-source/);assert.doesNotMatch(html,/background-image:url\('\/p1'\)/);assert.match(html,/background-image:url\('\/master'\)/);assert.match(html,/--piece-x:-3\.793%;--piece-y:-3\.793%/);assert.match(css,/\.puzzle-piece\.is-composite-source\{[^}]*background-size:390% 390%[^}]*background-position:var\(--piece-x\) var\(--piece-y\)/);});
 test("default seams stay fine and connected without blurred joint blobs",()=>{const css=readFileSync(new URL("../styles/app.css",import.meta.url),"utf8");assert.match(css,/\.puzzle-board--jigsaw \.puzzle-piece\.is-acquired\{[^}]*drop-shadow\(0 0 \.45px/);assert.match(css,/\.puzzle-board--jigsaw \.puzzle-piece\.is-missing\{[^}]*opacity:1[^}]*background-blend-mode:screen[^}]*drop-shadow\(0 0 \.9px/);assert.doesNotMatch(css,/\.puzzle-board--jigsaw \.puzzle-piece\.is-missing\{[^}]*blur\(/);});
 test("each piece draws its complete thin seam path",()=>{const css=readFileSync(new URL("../styles/app.css",import.meta.url),"utf8");const html=renderPuzzleRewards(data(),view());assert.match(html,/class="puzzle-piece__seam"[^>]*viewBox="0 0 1 1"/);assert.match(css,/\.puzzle-piece__seam\{[^}]*stroke-width:\.55px/);assert.doesNotMatch(css,/\.is-selected \.puzzle-piece__seam\{[^}]*opacity:0/);});
+
+test('dated statistics remain visible when old records have no dates',()=>{
+ const known=data({grammar_statistics_complete:false,month_grammar_completed:2});
+ assert.match(renderPuzzleRewards(known,view()),/学习语法2个/);
+ assert.match(renderPuzzleRewards(known,view('2026-10','2026-10-06')),/学习语法2个/);
+});
+
+test('missing selected-day statistics never fall back to the monthly count or invent zero',()=>{
+ const legacy=data({grammar_statistics_complete:false,calendar:[{date:'2026-10-08',grammar_completed:null}]});
+ const html=renderPuzzleRewards(legacy,view('2026-10','2026-10-08'));
+ assert.match(html,/语法数量暂无统计/);
+ assert.doesNotMatch(html,/学习语法0个/);
+ const noRecord=renderPuzzleRewards(data(),view('2026-10','2026-10-09'));
+ assert.match(noRecord,/学习语法0个/);
+ assert.doesNotMatch(noRecord,/本月共学习|学习语法4个/);
+});

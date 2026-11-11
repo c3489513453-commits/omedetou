@@ -80,8 +80,13 @@ def processing_records(db, *, origin=None, owner_user_id=None, book_id=None, sta
         if blocked and not inactive:
             row['status']='input_review' if row['input_check']['decision']=='review' else 'input_rejected'
             row['error_summary']=row['input_check']['message']
-        row['can_retry']=not blocked and not inactive and not row['busy'] and job.status.value=='failed' and job.last_safe_stage!='imported'
-        row['can_resume']=not blocked and not inactive and not row['busy'] and bool(book and (book.owner_user_id or job.auto_complete)) and row['status'] not in {'ready','completed'}
+        from .processing_service import empty_completed_job
+        empty_result = empty_completed_job(job) and row['card_count'] == 0
+        if empty_result and not inactive:
+            row['status'] = 'failed'
+            row['error_summary'] = '本次未提取到语法，未创建卡片。可重新处理以恢复正文及表格内容。'
+        row['can_retry']=not blocked and not inactive and not row['busy'] and ((job.status.value=='failed' and job.last_safe_stage!='imported') or empty_result)
+        row['can_resume']=not empty_result and not blocked and not inactive and not row['busy'] and bool(book and (book.owner_user_id or job.auto_complete)) and row['status'] not in {'ready','completed'}
         rows.append(row)
     for batch in batches:
         if batch.id in represented or batch.deleted_at is not None:continue

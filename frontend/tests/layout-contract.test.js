@@ -67,11 +67,11 @@ test("grammar_titles_stay_on_one_line_inside_the_fixed_card_width", () => {
   assert.match(css, /\.grammar-title--long\s*\{[\s\S]*?font-size:/);
 });
 
-test("grammar_reading_matches_variant_size_and_variants_align_at_the_top", () => {
+test("grammar_reading_matches_variant_size_and_variants_align_on_the_first_text_baseline", () => {
   assert.match(css, /\.grammar-reading\s*\{[\s\S]*?font-size:\s*0\.77rem/);
   assert.match(css, /\.grammar-reading-row\s*\{[\s\S]*?display:\s*flex[\s\S]*?align-items:\s*center/);
   assert.match(css, /\.grammar-audio-button\s*\{[\s\S]*?width:\s*1\.5rem[\s\S]*?height:\s*1\.5rem/);
-  assert.match(css, /\.variants\s*\{[\s\S]*?align-items:\s*start/);
+  assert.match(css, /\.variants\s*\{[\s\S]*?align-items:\s*baseline/);
   assert.match(css, /\.variant-pill\s*\{[\s\S]*?line-height:\s*1\.35/);
 });
 
@@ -95,7 +95,7 @@ test("variants_are_plain_text_and_connection_matches_their_type_scale", () => {
   assert.match(variantBlock, /background:\s*transparent/);
   assert.match(variantBlock, /font-size:\s*0\.77rem/);
   assert.match(connectionBlock, /font-size:\s*0\.77rem/);
-  assert.match(css, /\.detail-row--connection\s*\{[\s\S]*?align-items:\s*start/);
+  assert.match(css, /\.detail-row--connection\s*\{[\s\S]*?align-items:\s*baseline/);
   assert.match(css, /\.detail-row--connection \.field-label\s*\{[\s\S]*?font-size:\s*0\.77rem[\s\S]*?font-weight:\s*500[\s\S]*?line-height:\s*1\.35/);
 });
 

@@ -2,6 +2,7 @@ const ROUTES = Object.freeze({
   rewards: "#/rewards",
   learning: "#/learning",
   cards: "#/learning/cards",
+  'grammar-list': '#/learning/grammar-list',
   comprehensive: "#/learning/comprehensive",
   "meaning-practice": "#/learning/meaning-practice",
   "connection-practice": "#/learning/connection-practice",

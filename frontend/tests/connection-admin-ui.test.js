@@ -16,18 +16,24 @@ test('admin exposes connection candidate and review workspace', () => {
   assert.match(app, /\/api\/integrations\/connection-dify/);
 });
 
-test('card review prepares subsequent resources before overall textbook publication', () => {
+test('card detail separates saving, warehousing and publishing without generation', () => {
   const detail=app.slice(app.indexOf('async function cardDetail('),app.indexOf('async function processing('));
-  assert.match(detail, /审核并生成后续/);
-  assert.match(detail, /prepareGrammarCard\(api,card/);
+  assert.match(detail, /放入仓库/);
+  assert.match(detail, /发布整条语法/);
+  assert.doesNotMatch(detail, />审核完成<|data-review-card-only/);
+  assert.match(detail, /disposition/);
+  assert.doesNotMatch(detail, /prepareGrammarCard\(api,card|workflow-action/);
   assert.doesNotMatch(detail, /\/review-complete|\/publish`|发布到学习端/);
   assert.doesNotMatch(app, /仅完成知识卡片审核/);
   assert.doesNotMatch(app, /审核并加入候选库/);
   assert.doesNotMatch(app, /暂不生成接续练习/);
 });
 
-test('sidebar groups knowledge tools before connection and audio management', () => {
-  assert.match(html, /总览<\/a><div class="nav-group"><span[^>]*>[^<]*知识卡片<\/span><a href="#\/cards">[^<]*知识卡片<\/a><a href="#\/processing">[^<]*资料解析<\/a><a href="#\/textbooks">教材管理<\/a><\/div><a href="#\/connections">[^<]*接续练习<\/a><a href="#\/puzzles">[^<]*拼图<\/a><a href="#\/audio">[^<]*音频管理/);
+test('sidebar has basic materials and processing management headings', () => {
+  assert.match(html, /nav-group-title">基础资料<\/span>/);
+  assert.match(html, /nav-group-title">解析管理<\/span>/);
+  assert.doesNotMatch(html, /nav-group-title">[^<]*知识卡片<\/span>/);
+
 });
 
 test('connection workspace uses categorized cards instead of stacked sections', () => {

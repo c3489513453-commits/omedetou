@@ -18,16 +18,26 @@ def test_admin_static_assets_use_one_cache_busting_version() -> None:
     versions = [
         re.search(r'/static/app\.js\?v=([\w.-]+)', index),
         re.search(r'/static/styles\.css\?v=([\w.-]+)', index),
+        re.search(r'/static/textbook-workspace\.css\?v=([\w.-]+)', index),
+        re.search(r'/static/processing-workspace\.css\?v=([\w.-]+)', index),
+        re.search(r'/static/basic-content\.css\?v=([\w.-]+)', index),
+        re.search(r'/static/management-pages\.css\?v=([\w.-]+)', index),
+        re.search(r'/static/card-detail\.css\?v=([\w.-]+)', index),
+        re.search(r"\./usage-card-tabs\.js\?v=([\w.-]+)", app),
+        re.search(r"\./content-workspace\.js\?v=([\w.-]+)", app),
         re.search(r"\./components\.js\?v=([\w.-]+)", app),
         re.search(r"\./api\.js\?v=([\w.-]+)", app),
         re.search(r"\./audio-ui\.js\?v=([\w.-]+)", app),
         re.search(r"\./puzzle-ui\.js\?v=([\w.-]+)", app),
         re.search(r"\./users-ui\.js\?v=([\w.-]+)", app),
     ]
+    versions.append(re.search(r"\./card-json-preview\.js\?v=([\w.-]+)", app))
     assert all(versions)
-    assert {item.group(1) for item in versions} == {"20261106-unified-grammar"}
+    assert {item.group(1) for item in versions} == {"20261111-card-three-columns"}
     users = (STATIC_ROOT / "users-ui.js").read_text(encoding="utf-8")
-    assert re.search(r"\./api\.js\?v=20261106-unified-grammar", users)
+    puzzle = (STATIC_ROOT / "puzzle-ui.js").read_text(encoding="utf-8")
+    assert re.search(r"\./api\.js\?v=20261111-card-three-columns", puzzle)
+    assert re.search(r"\./api\.js\?v=20261111-card-three-columns", users)
 
 
 def test_admin_html_is_not_cached(runtime_root: Path) -> None:

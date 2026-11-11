@@ -1,0 +1,23 @@
+{
+  "capture_date": "2026-11-11",
+  "source": "current frontend UI screenshots",
+  "base_url": "http://127.0.0.1:4173/frontend/",
+  "screenshots": [
+    "01-home.jpg",
+    "02-textbooks.jpg",
+    "03-plan.jpg",
+    "04-card-preview.jpg",
+    "05-card-detail.jpg",
+    "06-meaning.jpg",
+    "07-connection.jpg",
+    "08-puzzle.jpg",
+    "09-grammar-list.jpg",
+    "10-settings.jpg",
+    "11-private-textbook.jpg"
+  ],
+  "notes": [
+    "No answer options submitted; no exercise completion or reward claimed.",
+    "Textbook temporarily switched to capture example-rich cards; original N1 textbook restored.",
+    "No personal profile or login screenshot included. Settings and plan not saved."
+  ]
+}

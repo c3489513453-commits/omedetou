@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from .auth_crypto import hash_password, hash_token, verify_password
 from .auth_service import AuthError, AuthService, aware, user_payload, validate_password
 from .comprehensive import memorized_unit_ids
-from .models import ComprehensiveRound
+from .models import ComprehensiveRound, GrammarFavorite
 from .models import (AccountToken, LearningDaySummary, LearningUser, PracticeSession,
                      PracticeSessionItem, PuzzleReward, SecurityAuditEvent, UserPreference,
                      UserPuzzleProgress, UserSession, UserWrongAnswer)
@@ -343,7 +343,7 @@ class AccountService:
             db.execute(delete(PuzzleReward).where(PuzzleReward.user_id == user_id))
             db.execute(delete(UserPuzzleProgress).where(UserPuzzleProgress.user_id == user_id))
             self._delete_practice(db, user_id)
-            for model in (LearningDaySummary, UserWrongAnswer, UserPreference, AccountToken, UserSession):
+            for model in (GrammarFavorite, LearningDaySummary, UserWrongAnswer, UserPreference, AccountToken, UserSession):
                 db.execute(delete(model).where(model.user_id == user_id))
             db.execute(update(SecurityAuditEvent).where(SecurityAuditEvent.user_id == user_id).values(user_id=None))
             self._audit(db, None, "account_deletion_finalized")

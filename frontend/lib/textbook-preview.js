@@ -12,10 +12,15 @@ export const PREVIEW_BOOKS = [
   { title: '语法随身记', subtitle: '每天积累一点', level: 'N1', total: 200, completed: 0, round: 1, color: '#929274', description: '整理常用进阶句型，适合分阶段复习与巩固。' },
   { title: '日本语表达进阶', subtitle: '让表达更自然', level: 'N1—N2', total: 380, completed: 0, round: 1, color: '#74869c', description: '结合情境理解语气、接续与表达差异，提升表达的准确性。' },
 ];
-export function dailyOptions(total, savedGoal) {
+export function dailyOptions(total) {
   if (!Number.isInteger(total) || total < 1) return [];
-  return [...new Set([...Array.from({ length: Math.floor(total / 50) }, (_, i) => (i + 1) * 50), ...(total % 50 ? [total] : []), ...(Number.isInteger(savedGoal) && savedGoal > 0 ? [savedGoal] : [])])].sort((a, b) => a - b);
+  return [...new Set([...Array.from({ length: Math.floor(total / 50) }, (_, i) => (i + 1) * 50), ...(total % 50 ? [total % 50] : [])])];
 }
+const remainingGrammar = book => Math.max(0, (book?.total || 0) - (book?.completed || 0));
+const selectedDailyGoal = book => {
+  const options = dailyOptions(remainingGrammar(book));
+  return options.reduce((best, value) => Math.abs(value - (book.daily_goal || 50)) < Math.abs(best - (book.daily_goal || 50)) ? value : best, options[0] || 0);
+};
 export const planDays = (total, completed, daily) => Math.ceil(Math.max(0, total - completed) / daily);
 const pendingPreviewBooks = [];
 const statusCopy = { failed: '解析失败 · 请检查材料后重新上传', waiting_configuration: '等待解析服务配置 · 暂不可学习', waiting_review: '内容待发布 · 暂不可学习', empty: '暂无可学习语法' };
@@ -24,7 +29,7 @@ const bookDetails = (b, art = cover(b)) => `${art}<div class="tp-detail-copy"><p
 const escape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 function renderWheels(book, daily) {
-  const amounts = dailyOptions(book.total, book.daily_goal);
+  const amounts = dailyOptions(remainingGrammar(book));
   const days = [...new Set(amounts.map(n => planDays(book.total, book.completed, n)))].sort((a, b) => a - b);
   return `<div class="tp-wheels">${[['daily', amounts, daily, '个', '每日学习语法'], ['days', days, planDays(book.total, book.completed, daily), '天', '完成天数']].map(([kind, values, selected, unit, label]) => `<div class="tp-wheel" data-wheel="${kind}" tabindex="0" role="group" aria-label="${label}">${values.map(value => `<button data-value="${value}" aria-pressed="${value === selected}">${value}<small> ${unit}</small></button>`).join('')}</div>`).join('')}</div>`;
 }
@@ -113,7 +118,7 @@ export function mountTextbookPreview(root, { initialTab = 'plan', currentBookTit
   current = firstReady; selected = Math.max(0, current);
   if (live && current < 1) tab = 'books';
   const draft = { name: '', description: '', color: '#687e87', files: [], file_levels: [] };
-  if (live) daily = books[current]?.daily_goal || dailyOptions(books[current]?.total)[0] || 0;
+  if (live) daily = selectedDailyGoal(books[current]);
   const colors = [['#687e87', '雾蓝'], ['#89977e', '灰绿'], ['#bd9290', '玫瑰'], ['#ad9a76', '燕麦'], ['#8d8297', '灰紫'], ['#b28c70', '暖棕']];
   const previous = root.innerHTML;
   const onKey = event => { if (event.key === 'Escape') close(); };
@@ -164,7 +169,7 @@ export function mountTextbookPreview(root, { initialTab = 'plan', currentBookTit
     root.querySelectorAll('[data-tab]').forEach(el => el.onclick = () => { if (busy) return; appending = null; appendFiles = []; appendKey = null; appendLevels = []; tab = el.dataset.tab; if (tab === 'books') selected = Math.max(0, current); notice = ''; paint(); centerWheel(); });
     root.querySelectorAll('[data-book]').forEach(el => el.onclick = () => { if (busy) return; const left = root.querySelector('.tp-shelf').scrollLeft; selected = Number(el.dataset.book); appending = null; appendFiles = []; appendKey = null; appendLevels = []; notice = ''; paint(); root.querySelector('.tp-shelf').scrollLeft = left; });
     root.querySelectorAll('.tp-wheel').forEach(wheel => bindWheel(wheel, value => {
-      const next = wheel.dataset.wheel === 'daily' ? value : dailyOptions(b.total, b.daily_goal).filter(n => planDays(b.total, b.completed, n) === value).sort((a, c) => Math.abs(a - daily) - Math.abs(c - daily))[0];
+      const next = wheel.dataset.wheel === 'daily' ? value : dailyOptions(remainingGrammar(b)).filter(n => planDays(b.total, b.completed, n) === value).sort((a, c) => Math.abs(a - daily) - Math.abs(c - daily))[0];
       if (next !== daily) chooseDaily(next, wheel.dataset.wheel);
     }));
     bindShelf(root.querySelector('.tp-shelf'));
@@ -199,7 +204,7 @@ export function mountTextbookPreview(root, { initialTab = 'plan', currentBookTit
             draft.name = ''; draft.description = ''; draft.files = []; draft.file_levels = []; uploadKey = null; schedulePoll();
           } else if (tab === 'books') {
             await live.api.select(detail.id); if (disposed) return;
-            current = books.findIndex(book => book.id === detail.id); selected = current; daily = detail.daily_goal || dailyOptions(detail.total)[0] || 0;
+            current = books.findIndex(book => book.id === detail.id); selected = current; daily = selectedDailyGoal(detail);
             onSelection(detail); tab = 'plan';
           } else {
             await live.api.savePlan(b.id, daily); if (disposed) return;
@@ -331,7 +336,7 @@ export function mountTextbookPreview(root, { initialTab = 'plan', currentBookTit
   }
   function appendCover(book) {
     if (!live || !book.can_append) return cover(book);
-    return `<div class="tp-custom-cover tp-append-cover"><button type="button" class="tp-custom-upload tp-cover tp-custom-upload--overlay" data-append-open aria-label="继续上传${escape(book.title)}的学习材料" aria-describedby="tp-append-upload-hint"${busy ? ' disabled' : ''}><span class="tp-append-cover-art" aria-hidden="true">${cover({...book, processing:false})}</span><span class="tp-append-cover-action"><span class="tp-upload-icon" aria-hidden="true">↑</span><span>继续上传材料</span></span><small class="tp-custom-upload-hint tp-upload-formats" id="tp-append-upload-hint">PDF · 图片 · Word · XMind</small></button></div>`;
+    return `<div class="tp-custom-cover tp-append-cover"><button type="button" class="tp-custom-upload tp-cover tp-custom-upload--overlay" data-append-open aria-label="继续上传${escape(book.title)}的学习材料" aria-describedby="tp-append-upload-hint"${busy ? ' disabled' : ''}><span class="tp-append-cover-art" aria-hidden="true">${cover({...book, processing:false})}</span><span class="tp-append-cover-action"><span class="tp-append-cover-label"><span class="tp-upload-icon" aria-hidden="true">↑</span><span>继续上传材料</span></span><small class="tp-custom-upload-hint tp-upload-formats" id="tp-append-upload-hint">PDF · 图片 · Word · XMind</small></span></button></div>`;
   }
   function gradeOptions(value, empty = '无等级') {
     return [`<option value=""${!value ? ' selected' : ''}>${empty}</option>`, ...['N1','N2','N3','N4','N5'].map(level => `<option value="${level}"${value === level ? ' selected' : ''}>${level}</option>`)].join('');

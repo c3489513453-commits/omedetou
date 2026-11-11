@@ -48,12 +48,16 @@ try {
             Update-ServiceStartup "正在准备 Dify 依赖并启动服务（第 $attempt 次尝试）。下载期间请保持网络连接…"
             $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
             $process = Start-Process -FilePath $dockerPath -ArgumentList @('compose','--parallel','1','up','-d') -WorkingDirectory $composeRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logRoot "dify-$stamp.log") -RedirectStandardError (Join-Path $logRoot "dify-$stamp-error.log") -PassThru
+            # Retain the native handle before polling: Windows PowerShell 5 may
+            # otherwise lose ExitCode for a redirected child after Refresh().
+            $null = $process.Handle
             while (-not $process.HasExited) {
                 Update-ServiceStartup '正在下载缺失依赖或启动 Dify，完成后自动打开网页；请勿重复点击。'
                 Start-Sleep -Milliseconds 500
                 $process.Refresh()
             }
-            if ($process.ExitCode -eq 0) { $started = $true; break }
+            $process.WaitForExit()
+            if ($process.ExitCode -eq 0 -or (Test-DifyReady)) { $started = $true; break }
         }
         if (-not $started) { throw "Dify 依赖下载或启动失败。请检查网络后重试。详细日志：$logRoot" }
         $deadline = (Get-Date).AddMinutes(3)

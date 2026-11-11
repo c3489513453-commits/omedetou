@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictBool, ConfigDict, field_validator
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from ..auth_context import AuthContext, require_active_verified_user
@@ -194,7 +194,7 @@ def learning_textbooks(request: Request, context: AuthContext = Depends(require_
         sync_legacy_textbooks(db)
         books = list(db.scalars(select(Textbook).where(or_(Textbook.owner_user_id.is_(None), Textbook.owner_user_id == context.user.id)).order_by(Textbook.created_at, Textbook.id)))
         selected = db.get(UserTextbookSelection, context.user.id)
-        items = [item(request, db, book, context.user.id) for book in books]
+        items = [item(request, db, book, context.user.id) for book in books if can_access(book, context.user.id)]
         ready = [book["id"] for book in items if book["status"] == "ready"]
         selected_id = selected.textbook_id if selected and selected.textbook_id in ready else next(iter(ready), None)
         if selected_id and selected is None:
@@ -516,7 +516,7 @@ def create_public(body: PublicCreate, request: Request):
         sync_legacy_textbooks(db)
         if db.scalar(select(Textbook).where(Textbook.scope_title == title)):
             raise HTTPException(409, "同名公共教材已存在")
-        book = Textbook(id=uuid4().hex, title=title, scope_title=title, **body.model_dump(exclude={"title"}))
+        book = Textbook(id=uuid4().hex, title=title, scope_title=title, listed=False, **body.model_dump(exclude={"title"}))
         db.add(book); db.flush()
         return {"item": item(request, db, book, admin=True)}
 
@@ -542,3 +542,19 @@ def retry_textbook(textbook_id: str, request: Request):
         raise HTTPException(404, "教材不存在") from exc
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
+
+
+class Listing(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    listed: StrictBool
+
+
+@router.put('/api/textbooks/{textbook_id}/listing')
+def set_listing(textbook_id: str, body: Listing, request: Request):
+    with request.app.state.session_factory.begin() as db:
+        book=db.get(Textbook,textbook_id)
+        if book is None:raise HTTPException(404,'教材不存在')
+        if book.owner_user_id is not None:raise HTTPException(409,'用户自建教材仅本人可见，无需公共上架')
+        book.listed=body.listed
+        db.flush()
+        return {'item':item(request,db,book,admin=True)}

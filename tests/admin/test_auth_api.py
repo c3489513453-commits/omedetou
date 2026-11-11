@@ -97,17 +97,35 @@ def test_phone_and_desktop_explicit_origins_keep_csrf_checks(api, monkeypatch):
         assert client.post('/auth-test/active', headers={'Origin':origin,'X-CSRF-Token':csrf}).status_code == 403
 
 
-def test_second_client_replaces_first_and_logout_clears_both_cookies(api):
+def test_three_clients_coexist_fourth_evicts_oldest_and_logout_only_affects_current(api):
     app, first = api
     login(first)
-    with TestClient(app) as second:
+    with TestClient(app) as second, TestClient(app) as third, TestClient(app) as fourth:
         login(second)
+        login(third)
+        assert all(client.get('/auth-test/user').status_code == 200 for client in (first,second,third))
+        login(fourth)
         response = first.get("/auth-test/user")
         assert response.status_code == 401 and response.json()["code"] == "session_replaced"
         response = second.post("/api/auth/logout", headers={"X-CSRF-Token": second.cookies["omedetou_csrf"]})
         assert response.status_code == 200
         assert not second.cookies
         assert second.get("/auth-test/user").status_code == 401
+        assert third.get('/auth-test/user').status_code == 200
+        assert fourth.get('/auth-test/user').status_code == 200
+
+
+def test_repeated_login_from_same_browser_keeps_other_devices_logged_in(api):
+    app, first = api
+    login(first)
+    with TestClient(app) as second, TestClient(app) as third:
+        login(second)
+        login(third)
+        for _ in range(4):
+            assert login(first).status_code == 200
+        assert all(client.get('/auth-test/user').status_code == 200 for client in (first,second,third))
+        assert first.post('/auth-test/active', headers={'X-CSRF-Token':second.cookies['omedetou_csrf']}).status_code == 403
+        assert first.post('/auth-test/active', headers={'X-CSRF-Token':first.cookies['omedetou_csrf']}).status_code == 200
 
 
 def test_pending_deletion_session_only_permits_status_cancel_and_logout(api):

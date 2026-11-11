@@ -382,3 +382,49 @@ def test_public_delivery_rejects_corrupt_relative_path(runtime_root: Path) -> No
         response = client.get(f"/api/audio/public/{asset_id}")
 
         assert response.status_code == 404
+
+
+def test_audio_card_statuses_are_exclusive_and_filters_return_complete_cards(runtime_root):
+    app=create_app(Settings.from_env(runtime_root))
+    with TestClient(app) as client:
+        with app.state.session_factory() as db:
+            card=add_published_card(db)
+            assets=sync_published_audio_assets(db,card,DEFAULT_AUDIO_PRESET)
+            for asset in assets:asset.status=AudioAssetStatus.PUBLISHED
+            assets[0].status=AudioAssetStatus.PENDING
+            db.commit();count=len(assets)
+        result=client.get('/api/audio/assets').json()
+        assert result['status_counts']['all']==1
+        assert result['status_counts']['pending']==1
+        assert result['status_counts']['published']==0
+        assert sum(value for key,value in result['status_counts'].items() if key!='all')==1
+        pending=client.get('/api/audio/assets?status=pending').json()
+        assert len(pending['items'])==count
+        assert pending['card_total']==1
+        missing=client.get('/api/audio/assets?q=not-existing-text').json()
+        assert missing['status_counts']['all']==0 and not missing['items']
+
+
+def test_same_voice_regeneration_creates_new_assets_after_previous_publish(runtime_root):
+    app=create_app(Settings.from_env(runtime_root))
+    app.state.audio_job_runner.enqueue=lambda ident:None
+    app.state.tts_engine=type("VoiceEngine",(),{"voices":lambda self:[
+        {"style_id":1937616896,"voice_name":"test","model_uuid":"test-model"}
+    ]})()
+    with TestClient(app) as client:
+        with app.state.session_factory() as db:add_published_card(db)
+        first=client.post('/api/audio/cards/card_audio_test/regenerate',json={"style_id":1937616896})
+        assert first.status_code==202,first.text
+        from omedetou_admin.models import AudioJob,AudioJobStatus
+        with app.state.session_factory() as db:
+            job=db.get(AudioJob,first.json()['id']);job.status=AudioJobStatus.COMPLETED
+            assets=list(db.query(AudioAsset).filter(AudioAsset.card_id=='card_audio_test'))
+            previous={asset.id for asset in assets}
+            for asset in assets:asset.status=AudioAssetStatus.PUBLISHED
+            db.commit()
+        second=client.post('/api/audio/cards/card_audio_test/regenerate',json={"style_id":1937616896})
+        assert second.status_code==202,second.text
+        with app.state.session_factory() as db:
+            assets=list(db.query(AudioAsset).filter(AudioAsset.card_id=='card_audio_test'))
+            assert previous.issubset({asset.id for asset in assets})
+            assert len([asset for asset in assets if asset.id not in previous])==3

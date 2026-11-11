@@ -97,6 +97,12 @@ def test_account_lifecycle_preserves_rewards_and_other_users(runtime_root):
         assert first.put("/api/me/preferences", json=PREFERENCES).status_code == 200
         assert first.patch("/api/me/profile", json={"nickname": "保存昵称", "avatar_key": "avatar_06"}).status_code == 200
         assert login(replacement, "first@example.com") == first_id
+        assert first.get("/api/me").status_code == 200
+        assert replacement.get("/api/me").status_code == 200
+        # Three devices coexist. Only the fourth replaces the oldest login.
+        with TestClient(app) as third, TestClient(app) as fourth:
+            assert login(third, "first@example.com") == first_id
+            assert login(fourth, "first@example.com") == first_id
         assert first.get("/api/me").json()["code"] == "session_replaced"
         assert first.post("/api/me/clear-learning-data", json={"password": PASSWORD, "confirm": True}).status_code == 401
         restored = replacement.get("/api/me/preferences").json()["preferences"]

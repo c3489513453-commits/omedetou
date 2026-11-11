@@ -128,7 +128,8 @@ def version_payload(version: PuzzleVersion, request: Request) -> dict:
         "crop": version.crop,
         "piece_count": len(version.pieces),
         "master_url": storage.versioned_public_path(version.master_path, version.source_path) if version.master_path else None,
-        "thumbnail_url": storage.versioned_public_path(version.thumbnail_path, version.source_path) if version.thumbnail_path else None,
+        "thumbnail_url": (f"/api/puzzles/versions/{version.id}/thumbnail?" +
+                          storage.versioned_public_path(version.thumbnail_path, version.source_path).split('?', 1)[1]) if version.thumbnail_path else None,
         "created_at": version.created_at,
         "published_at": version.published_at,
     }
@@ -139,6 +140,20 @@ def list_puzzles(request: Request):
     with request.app.state.session_factory() as db:
         puzzles = list(db.scalars(select(Puzzle).order_by(Puzzle.year_month.desc())))
         return {"items": [{"id": item.id, "name": item.name, "year_month": item.year_month, "versions": [version_payload(version, request) for version in item.versions]} for item in puzzles]}
+
+
+@router.get('/versions/{version_id}/thumbnail')
+def preview_version(version_id: int, request: Request):
+    # This route is covered by the local-admin boundary. Learning image routes
+    # keep their account authentication, including for published puzzles.
+    with request.app.state.session_factory() as db:
+        version = db.get(PuzzleVersion, version_id)
+        if version is None or not version.thumbnail_path:
+            raise HTTPException(status_code=404, detail='拼图预览不存在')
+        path = request.app.state.puzzle_storage.resolve(version.thumbnail_path)
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail='拼图预览文件不存在')
+        return FileResponse(path, media_type='image/webp', headers={'Cache-Control': 'private, max-age=3600'})
 
 
 @router.post("")

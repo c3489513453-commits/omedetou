@@ -105,13 +105,62 @@ def generate_reading(
     return ReadingResult(value, tuple(dict.fromkeys(issues)))
 
 
+_CONNECTION_LABELS = frozenset({
+    '名词','名詞','动词','動詞','形容词','形容詞','形容动词','形容動詞','い形容詞','な形容詞',
+    'い形容词','な形容词','简体句','簡体句','简体文','簡体文','语法简体句','語法簡体句',
+    '普通形','普通体','動詞辞書形','动词辞书形','動詞ない形','动词ない形','動詞た形','动词た形',
+    '動詞て形','动词て形','連体形','连体形','連用形','连用形','動詞ます形','动词ます形',
+})
+_TITLE_ANNOTATIONS = frozenset({'惯用句','慣用句','惯用表达','慣用表現','书面语','書き言葉','口语','口語','形','色','性质','性質'})
+
+
+def grammar_pronunciation_text(text: str | None) -> str | None:
+    if text is None:return None
+    def remove_annotation(match):
+        words=[word.strip() for word in re.split(r'[、，,・/／\s]+',match.group(1)) if word.strip()]
+        return '' if words and all(word in _TITLE_ANNOTATIONS for word in words) else match.group(0)
+    result=re.sub(r'[（(]([^（）()]+)[）)]',remove_annotation,text).strip()
+    while True:
+        parts=re.split(r'\s*[＋+]\s*',result,maxsplit=1)
+        labels=[label.strip() for label in re.split(r'[/／、,，]',parts[0])]
+        if len(parts)!=2 or not parts[1].strip() or not labels or not all(label in _CONNECTION_LABELS for label in labels):break
+        result=parts[1].strip()
+    return result
+
+
+def clean_title_reading(reading: str, grammar: str | None) -> str:
+    """Strip only metadata confirmed by the title; keep manually corrected kana."""
+    title = grammar or ''
+    result = reading.strip()
+    tail = re.search(r'[（(]([^（）()]+)[）)]\s*$', title)
+    reading_tail = re.search(r'[（(]([^（）()]+)[）)]\s*$', result)
+    if tail and reading_tail and grammar_pronunciation_text(tail.group(0)) == '':
+        annotation = reading_tail.group(1).strip()
+        legacy_annotations = {'惯用く', '慣用く', 'かんようく', 'しょめんご', 'こうご', 'せいしつ'}
+        if grammar_pronunciation_text(reading_tail.group(0)) == '' or annotation in legacy_annotations:
+            result = result[:reading_tail.start()].strip()
+    result = grammar_pronunciation_text(result).strip()
+    # Legacy readings may transliterate only half a Chinese label (e.g. めい词).
+    # Recognize the label from the original title, never guess from arbitrary kana.
+    parts = re.split(r'\s*[＋+]\s*', title, maxsplit=1)
+    if len(parts) == 2:
+        labels = [part.strip() for part in re.split(r'[/／、,，]', parts[0])]
+        if labels and all(label in _CONNECTION_LABELS for label in labels):
+            original_reading = re.split(r'\s*[＋+]\s*', result, maxsplit=1)
+            if len(original_reading) == 2 and original_reading[1].strip():
+                result = original_reading[1].strip()
+    return result or reading.strip()
+
+
 def enrich_card_readings(card: dict, *, _tokenizer: Any | None = None) -> tuple[dict, list[ReadingIssue]]:
     enriched = copy.deepcopy(card)
     content = enriched["content"]
     all_issues: list[ReadingIssue] = []
 
+    supplied_reading = content.get('reading')
+    title_source = clean_title_reading(supplied_reading, content.get('grammar')) if isinstance(supplied_reading, str) and supplied_reading.strip() else grammar_pronunciation_text(content.get('grammar'))
     title_result = generate_reading(
-        content.get("grammar"),
+        title_source,
         expand_optional_sounds=True,
         _tokenizer=_tokenizer,
     )
@@ -128,3 +177,8 @@ def enrich_card_readings(card: dict, *, _tokenizer: Any | None = None) -> tuple[
             _issue(issue.code, f"用法 {index + 1} 日文例句：{issue.message}") for issue in result.issues
         )
     return enriched, all_issues
+
+
+def example_reading_advisory(message: object) -> bool:
+    """Recognize generated example-pronunciation warnings, never title/OCR issues."""
+    return bool(re.match(r'^reading:(?:ambiguous_reading|oov_kanji|residual_kanji|structure_mismatch|empty_reading|classical_expression|unexpected_script):\s*用法\s+\d+\s+日文例句[：:]', str(message)))

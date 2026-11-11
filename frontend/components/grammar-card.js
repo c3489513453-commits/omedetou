@@ -142,21 +142,34 @@ function renderUsage(usage, index, total, cardId, preferences) {
   `;
 }
 
-export function renderGrammarCard(card, preferences) {
+function renderCardSource(source = {}) {
+  const level=/^N[1-5]$/.test(source.level)?source.level:'';
+  const exam=source.exam_frequency||{};
+  const count=Number.isInteger(exam.count)&&exam.count>=0?exam.count:null;
+  const sources=Array.isArray(exam.sources)?exam.sources.filter(hasText):[];
+  if(!level&&count===null&&!sources.length)return '';
+  return `<div class="grammar-card__metadata" data-role="grammar-source">${level||count!==null?`<div class="grammar-card__tags">${level?`<span class="grammar-level">${escapeHtml(level)}</span>`:''}${count!==null?`<span>考过 ${count} 次</span>`:''}</div>`:''}${sources.length?`<p class="grammar-source-text">真题：${sources.map(escapeHtml).join('；')}</p>`:''}</div>`;
+}
+
+export function renderGrammarCard(card, preferences, { usageCount = 1, usageIndex = 0, favorite } = {}) {
   const titleClass = card.content.grammar.length >= 8 ? " grammar-title--long" : "";
   const titleStyle = grammarTitleFitStyle(card.content.grammar);
+  const metadata=renderCardSource(card.source);
+  const parentId=card.parent_id||card.id.replace(/__usage_\d+$/,'');
+  const owner=favorite?.owner==='library'?'library':'shared';
+  const favoriteButton=`<button type="button" class="grammar-favorite${owner==='library'?' grammar-library-detail__favorite':''}" data-role="grammar-favorite" data-favorite-owner="${owner}" data-favorite-card="${escapeHtml(parentId)}" data-favorite-book="${escapeHtml(card.source?.book_title||card.source?.display||'')}" data-favorite-grammar="${escapeHtml(card.content.grammar)}" aria-pressed="${Boolean(favorite?.selected)}" aria-label="${favorite?.selected?'取消收藏':'收藏'}此语法"${favorite?.pending||!favorite?' disabled':''}>${icon('star')}</button>`;
   return `
     <article class="grammar-card" data-role="grammar-card" data-card-id="${escapeHtml(card.id)}">
       <header class="grammar-card__header">
-        <h1 class="grammar-title${titleClass}"${titleStyle} data-role="grammar" lang="ja">${escapeHtml(card.content.grammar)}</h1>
-        ${hasText(card.content.reading) ? `
+        <div class="grammar-title-row${usageCount>1?' grammar-title-with-usages':''}"><h1 class="grammar-title${titleClass}"${titleStyle} data-role="grammar" lang="ja">${escapeHtml(card.content.grammar)}</h1>${favoriteButton}${usageCount > 1 ? `<div class="grammar-usage-selector" role="group" aria-label="选择语法用法">${Array.from({length:usageCount},(_,index)=>`<button type="button" data-meaning-usage-index="${index}" aria-label="用法 ${index+1}" aria-pressed="${index===usageIndex}">${index+1}</button>`).join('')}</div>` : ''}</div>
+        ${hasText(card.content.reading)||metadata ? `<div class="grammar-reading-meta-row">${hasText(card.content.reading) ? `
           <div class="grammar-reading-row" data-role="grammar-reading-row">
-            ${preferences?.show_reading === false ? '' : `<p class="grammar-reading" data-role="grammar-reading" lang="ja">${escapeHtml(card.content.reading)}</p>`}
+            <p class="grammar-reading" data-role="grammar-reading" lang="ja">${escapeHtml(card.content.reading)}</p>
             <button class="grammar-audio-button" type="button" data-role="grammar-audio" ${audioAttributes(card.audio?.title?.url, '播放语法读音', '暂无可用语法音频', preferences)} data-audio-key="${escapeHtml(`${card.id}:title`)}">
               ${icon("volume")}
             </button>
           </div>
-        ` : ""}
+        ` : ""}${metadata}</div>` : ''}
         ${renderVariants(card.content.variants)}
       </header>
       <div class="grammar-card__content">

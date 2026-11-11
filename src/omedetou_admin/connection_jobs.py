@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from omedetou_exercises.candidate import parse_candidate
 from omedetou_exercises.morphology import analyze_sentence
-from omedetou_exercises.validation import ExerciseSource, finalize_candidate
+from omedetou_exercises.validation import connection_prompt_highlights, ExerciseSource, finalize_candidate
 from omedetou_exercises.fingerprints import fingerprint_source, semantic_context_fingerprint
 
 from .models import (
@@ -111,7 +111,17 @@ class ConnectionJobService:
         card = self.session.get(Card, job.candidate.card_id)
         if not candidate_uses_current_publication(job.candidate, card) or not _job_uses_current_source(self.session, job):
             raise ValueError("只有当前已发布的知识卡片才能重试接续练习")
-        job.raw_candidates[:] = [raw for raw in job.raw_candidates if raw.parsed_payload is not None]
+        reusable=[]
+        for raw in job.raw_candidates:
+            if raw.parsed_payload is not None:reusable.append(raw);continue
+            # A valid cached candidate can be recovered after local validation fixes.
+            try:
+                parsed=parse_candidate(raw.raw_output)
+                source,morphology=self._source(job.candidate)
+                if finalize_candidate(source,parsed,morphology,workflow_version=job.workflow_version).valid:
+                    raw.parsed_payload=parsed;reusable.append(raw)
+            except (ValueError,KeyError,TypeError):pass
+        job.raw_candidates[:]=reusable
         job.status = "queued"
         job.candidate.status = "queued"
         job.error_summary = None
@@ -195,7 +205,7 @@ class ConnectionJobService:
                     "grammar": source.grammar, "connection": source.connection, "example_ja": source.sentence,
                     "example_reading": source.sentence_reading, "example_zh": source.sentence_translation_zh,
                     "grammar_meaning_zh": source.grammar_meaning_zh,
-                    "grammar_highlights": source.highlights, "morphology": [asdict(item) for item in morphology],
+                    "grammar_highlights": connection_prompt_highlights(source.grammar,source.sentence,source.highlights), "morphology": [asdict(item) for item in morphology],
                 }
                 job.last_safe_stage = "morphology_ready"
             # Do not keep a write transaction open while waiting on Dify, including resumes.

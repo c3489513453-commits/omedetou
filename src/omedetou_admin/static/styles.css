@@ -227,6 +227,8 @@ header>p { color:var(--muted); }
 .workflow-pagination{display:flex;justify-content:center;align-items:center;gap:14px;padding:18px;font-size:.85rem}
 .workflow-material-issues{margin:0 18px 16px;padding:14px;border:1px solid #e1bcb4;border-radius:8px;background:#fff5f2}
 .workflow-material-issues h3{margin:0 0 10px;font-size:.95rem}
+.workflow-material-issues summary{cursor:pointer;font-weight:700;color:var(--ink)}
+.exam-information{margin:14px 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.exam-information h3{margin:0 0 8px;font-size:.95rem}.exam-information dl{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px;margin:0}.exam-information dt{color:var(--muted)}.exam-information dd{margin:0;overflow-wrap:anywhere}
 .workflow-material-issues article+article{margin-top:12px;padding-top:12px;border-top:1px solid #e4ccc4}
 .workflow-material-issues article>span{margin-left:12px;font-size:.8rem}
 .workflow-material-issues p{margin:8px 0;white-space:pre-wrap}
@@ -244,3 +246,56 @@ header>p { color:var(--muted); }
 .workflow-toolbar label{display:grid;gap:4px;font-size:.8rem;flex-shrink:0;color:#5b6964}
 .workflow-toolbar select{padding:7px;border:1px solid #cdd9d1;border-radius:6px;background:#fff;color:#244c3b}
 @media(max-width:780px){.grammar-release-panel{align-items:flex-start;flex-direction:column}.grammar-release-actions{justify-content:flex-start}.workflow-toolbar{flex-wrap:wrap}.workflow-toolbar p{flex-basis:100%}}
+
+/* Keep review actions outside the horizontally scrolling card workspace. */
+.editor.card-editor{width:100%;min-width:0}
+.card-editor-footer{position:sticky;bottom:0;z-index:15;padding:14px 0;background:var(--paper);border-top:1px solid var(--line);width:100%;min-width:0}
+.card-editor-footer .actions{justify-content:flex-start}
+.card-editor-footer #message{max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap;margin:10px 0 0}
+.card-editor-footer #message:empty{display:none}
+.editor .reading-field-hint{font-size:12px;font-weight:400;color:var(--muted)}
+.editor .reading-field-missing{color:var(--red)}
+
+.textbook-publication{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px;max-width:420px}
+.textbook-publication button{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--green);cursor:pointer}
+.textbook-publication button:disabled{opacity:.55;cursor:wait}
+.textbook-listing-state{font-size:13px;color:var(--muted)}
+.textbook-publication [data-listing-notice]{width:100%;font-size:12px;color:var(--red);overflow-wrap:anywhere}
+.textbook-publication [data-listing-notice]:empty{display:none}
+.textbook-directory-filters{grid-template-columns:1fr 1.2fr 1fr 1fr 1.4fr auto auto auto}
+@media(max-width:1250px){.textbook-directory-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.textbook-directory-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.textbook-publication{justify-content:flex-start}.textbook-directory-row>header{flex-wrap:wrap}}
+
+.workflow-toolbar{flex-wrap:wrap}.workflow-toolbar>p{flex:1 1 280px}.workflow-toolbar input[data-workflow-search]{width:180px;max-width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.workflow-bulk-controls{display:flex;align-items:center;flex-wrap:wrap;gap:9px;font-size:12px}.workflow-bulk-controls label{display:flex;align-items:center;gap:5px}.workflow-bulk-controls select{max-width:170px}.workflow-bulk-controls button,.workflow-toolbar>button{padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer}.workflow-bulk-controls button:disabled{opacity:.5;cursor:default}
+.grammar-workflow-card>header .workflow-row-select{display:flex;align-items:center;flex:0 0 auto;margin-right:10px}.grammar-workflow-card>header .workflow-row-select+div{flex:1}.workflow-row-select input{width:16px;height:16px}
+[data-workflow-bulk-results]:empty{display:none}.textbook-grammar-workflow>[data-workflow-bulk-results]{margin:12px 18px;font-size:13px;overflow-wrap:anywhere;color:var(--ink)}[data-workflow-bulk-results] ul{max-height:220px;overflow:auto}.workflow-bulk-error{color:var(--red)}.workflow-bulk-success,.workflow-bulk--success>summary{color:var(--green)}.workflow-bulk--failed>summary{color:var(--red)}.workflow-bulk--mixed>summary{color:var(--amber)}
+
+.workflow-advisories{margin:10px 0;padding:9px 12px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:12px}.workflow-advisories summary{cursor:pointer}.workflow-advisories ul{overflow-wrap:anywhere}
+
+aside nav a.is-active,aside nav a[aria-current="page"]{background:#ffffff20;color:#fff;font-weight:700;box-shadow:inset 3px 0 #e7ad61;outline:1px solid #ffffff38;outline-offset:-1px}
+aside nav a.is-active:hover{background:#ffffff2b}
+aside .nav-group-title{font-size:12px;letter-spacing:.08em;color:#b8cbc4;font-weight:600}
+.workflow-action-help{font-size:.8rem;color:#66736d;line-height:1.6;margin:10px 0 16px}
+.workflow-card-preview section,.workflow-exercise-preview,.workflow-audio-preview{padding:10px 0;border-bottom:1px solid #d9dfda;overflow-wrap:anywhere}
+.workflow-stage-content audio{display:block;width:100%;max-width:320px;margin:8px 0}
+.workflow-stage-content select{max-width:100%;margin:8px 0}
+.workflow-stage-content [data-resource-operation]{margin:8px 8px 8px 0;padding:8px 10px}
+
+.workflow-mode-options label { white-space:nowrap; }
+.workflow-voice-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin:.5rem 0; }
+.workflow-voice-controls label { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem; min-width:0; }
+.workflow-voice-controls select { max-width:13rem; }
+.workflow-voice-controls [data-resource-operation] { margin:0; }
+
+.workflow-voice-controls { flex-wrap:nowrap; }
+.workflow-voice-controls label { flex:1; flex-wrap:nowrap; }
+.workflow-voice-controls select { min-width:0; width:100%; flex:1; }
+.workflow-voice-controls button { flex:none; white-space:nowrap; }
+
+.grammar-workflow-card>header>div { display:flex; flex:1; flex-wrap:wrap; align-items:center; gap:.6rem 1rem; min-width:0; }
+.grammar-workflow-card>header>div>h3 { margin:0; }
+.workflow-learning-modes { display:inline-flex; font-size:.8rem; min-width:0; }
+.workflow-mode-options { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; }
+.workflow-mode-options label { display:inline-flex; align-items:center; gap:.2rem; }
+.workflow-mode-options button { padding:5px 8px; }

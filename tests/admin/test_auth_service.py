@@ -30,8 +30,9 @@ def mail_tokens(service, template):
 
 
 def register_active(service, email="Taro@example.com"):
+    before = set(mail_tokens(service, "verify_email"))
     service.register(email, PASSWORD, " 太郎 ", "127.0.0.1")
-    token = mail_tokens(service, "verify_email")[-1]
+    token, = set(mail_tokens(service, "verify_email")) - before
     return service.verify_email(token)
 
 
@@ -103,27 +104,93 @@ def test_pending_deletion_can_login_but_active_without_verification_cannot(auth,
         service.login("Taro@example.com", PASSWORD, "ip")
 
 
-def test_single_session_replacement_is_atomic_for_concurrent_clients(auth, db_session):
+def test_three_session_limit_is_atomic_for_concurrent_clients(auth, db_session):
     service, _ = auth
     register_active(service)
     first = service.login("Taro@example.com", PASSWORD, "first-ip")
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda ip: service.login("taro@example.com", PASSWORD, ip), ["ip2", "ip3"]))
-    assert db_session.scalar(select(func.count()).select_from(UserSession)) == 1
-    with error("session_replaced"):
-        service.authenticate(first.session_token)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda ip: service.login("taro@example.com", PASSWORD, ip), ["ip2", "ip3", "ip4", "ip5", "ip6"]))
+    assert db_session.scalar(select(func.count()).select_from(UserSession)) == 3
     accepted = []
-    for result in results:
+    for result in [first, *results]:
         try:
             accepted.append(service.authenticate(result.session_token))
         except Exception as exc:
             assert exc.code == "session_replaced"
-    assert len(accepted) == 1
-    row = db_session.scalar(select(UserSession))
-    winner = next(result for result in results if hash_token(result.session_token.split(".", 1)[1]) == row.session_token_hash)
-    assert row.csrf_token_hash == hash_token(winner.csrf_token)
-    assert row.session_token_hash != winner.session_token.split(".", 1)[1]
-    assert row.csrf_token_hash != winner.csrf_token
+    assert len(accepted) == 3
+    for row in db_session.scalars(select(UserSession)):
+        winner = next(result for result in [first, *results] if hash_token(result.session_token.split(".", 1)[1]) == row.session_token_hash)
+        assert row.csrf_token_hash == hash_token(winner.csrf_token)
+        assert row.session_token_hash != winner.session_token.split(".", 1)[1]
+        assert row.csrf_token_hash != winner.csrf_token
+
+
+def test_three_devices_coexist_and_fourth_replaces_least_recently_used(auth, db_session):
+    service, now = auth
+    register_active(service)
+    sessions=[]
+    for i in range(3):
+        now[0] += timedelta(seconds=1)
+        sessions.append(service.login('taro@example.com', PASSWORD, f'device-{i}'))
+    for login in sessions:service.authenticate(login.session_token)
+    now[0] += timedelta(seconds=1)
+    service.authenticate(sessions[0].session_token)
+    now[0] += timedelta(seconds=1)
+    fourth=service.login('taro@example.com', PASSWORD, 'device-4')
+    with error('session_replaced'):service.authenticate(sessions[1].session_token)
+    for login in (sessions[0],sessions[2],fourth):service.authenticate(login.session_token)
+    assert db_session.scalar(select(func.count()).select_from(UserSession))==3
+
+
+def test_relogin_reuses_valid_cookie_and_failed_password_does_not_evict(auth, db_session):
+    service, _ = auth
+    register_active(service)
+    first=service.login('taro@example.com', PASSWORD, 'device-1')
+    second=service.login('taro@example.com', PASSWORD, 'device-2')
+    for _ in range(4):
+        first=service.login('taro@example.com', PASSWORD, 'device-1',current_session=first.session_token)
+    assert db_session.scalar(select(func.count()).select_from(UserSession))==2
+    with error('invalid_credentials'):service.login('taro@example.com','wrong','device-3')
+    service.authenticate(first.session_token);service.authenticate(second.session_token)
+
+
+def test_reset_revokes_all_three_devices(auth):
+    service,_=auth
+    register_active(service)
+    sessions=[service.login('taro@example.com',PASSWORD,f'device-{i}') for i in range(3)]
+    service.forgot_password('taro@example.com','reset-ip')
+    service.reset_password(mail_tokens(service,'reset_password')[-1],'a new secure password','reset-ip')
+    for login in sessions:
+        with error('unauthenticated'):service.authenticate(login.session_token)
+
+
+def test_expired_slot_is_reused_and_foreign_cookie_cannot_claim_device(auth, db_session):
+    service, now = auth
+    register_active(service)
+    first = service.login('taro@example.com', PASSWORD, 'ip-1')
+    now[0] += timedelta(days=1)
+    others = [service.login('taro@example.com', PASSWORD, f'ip-{i}') for i in (2,3)]
+    now[0] += timedelta(days=29)
+    fresh = service.login('taro@example.com', PASSWORD, 'ip-4', current_session='invalid')
+    for result in [*others, fresh]:
+        service.authenticate(result.session_token)
+    assert db_session.scalar(select(func.count()).select_from(UserSession)) == 3
+    register_active(service, 'other@example.com')
+    other = service.login('other@example.com', PASSWORD, 'ip-5', current_session=fresh.session_token)
+    assert service.authenticate(other.session_token).user.normalized_email == 'other@example.com'
+    service.authenticate(fresh.session_token)
+
+
+def test_stale_logout_after_same_device_relogin_does_not_revoke_new_login(auth):
+    service, _ = auth
+    register_active(service)
+    previous = service.login('taro@example.com', PASSWORD, 'ip')
+    stale_context = service.authenticate(previous.session_token)
+    fresh = service.login('taro@example.com', PASSWORD, 'ip', current_session=previous.session_token)
+    service.logout(stale_context)
+    service.authenticate(fresh.session_token)
+    with error('session_replaced'):
+        service.authenticate(previous.session_token)
 
 
 def test_session_unknown_expired_and_logout_are_not_replacement(auth):

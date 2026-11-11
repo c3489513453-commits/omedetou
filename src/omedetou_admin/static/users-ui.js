@@ -1,4 +1,4 @@
-import { api } from './api.js?v=20261106-unified-grammar';
+import { api } from './api.js?v=20261111-card-three-columns';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const statuses = {pending_verification: '待验证', active: '正常', disabled: '已禁用', pending_deletion: '等待注销'};
@@ -8,7 +8,7 @@ const templates = {
   change_email: {label: '变更邮箱', route: 'confirm-email-change', subject: '新しいメールアドレスの確認'},
 };
 const auditLabels = {
-  login_session_replaced: '登录替换旧会话', mail_delivery_failed: '开发邮件写入失败',
+  login_session_replaced: '达到设备上限，替换旧登录', mail_delivery_failed: '开发邮件写入失败',
   password_reset: '密码重置', email_changed: '邮箱变更', password_changed: '修改密码',
   learning_data_cleared: '清空学习数据', account_deletion_requested: '申请注销',
   account_deletion_cancelled: '撤销注销', admin_user_disabled: '后台禁用账号', admin_user_restored: '后台恢复账号',
@@ -53,22 +53,22 @@ function deletionText(user, now) {
 export function usersMarkup({phase = 'loading', data = {}, error = '', q = '', status = '', now = new Date()} = {}) {
   const query = userQuery(new URLSearchParams(), {q, status, page: data.page || 1});
   const disabled = phase === 'ready' ? '' : ' disabled';
-  const header = `<header><p class="eyebrow">本地账号管理</p><h1>用户管理</h1></header><form data-user-filters class="toolbar admin-user-filters"><label>搜索邮箱或昵称<input data-user-search maxlength="254" value="${escapeHtml(q)}" placeholder="邮箱或昵称"${disabled}></label><label>账号状态<select data-user-status${disabled}><option value="">全部状态</option>${Object.entries(statuses).map(([key, label]) => `<option value="${key}" ${status === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label><button class="primary" type="submit"${disabled}>搜索</button></form>`;
+  const header = `<header class="management-heading"><div><p class="eyebrow">账号与安全</p><h1>用户管理</h1></div><span class="management-tag">最多 3 台设备同时登录</span></header><form data-user-filters class="toolbar admin-user-filters management-filters"><label class="management-search">搜索邮箱或昵称<input data-user-search type="search" maxlength="254" value="${escapeHtml(q)}" placeholder="邮箱或昵称"${disabled}></label><label>账号状态<select data-user-status${disabled}><option value="">全部状态</option>${Object.entries(statuses).map(([key, label]) => `<option value="${key}" ${status === key ? 'selected' : ''}>${label}</option>`).join('')}</select></label><button class="primary" type="submit"${disabled}>搜索</button></form>`;
   const phaseContent = phaseMarkup(phase, error, '用户');
   if (phaseContent) return header + phaseContent;
   const items = Array.isArray(data.items) ? data.items : [];
-  const rows = items.map(user => `<tr><td><a href="#/users/${escapeHtml(encodeURIComponent(user.id))}?${escapeHtml(query)}">${escapeHtml(user.nickname || '未设置昵称')}</a></td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(lookup(statuses, user.status) || '未知状态')}</td><td>${dateText(user.created_at)}</td><td>${deletionText(user, now)}</td></tr>`).join('');
-  return header + (rows ? `<div class="admin-table-wrap"><table class="admin-users-table"><thead><tr><th>昵称 / 详情</th><th>邮箱</th><th>状态</th><th>注册时间（北京时间）</th><th>注销状态</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="empty" role="status">暂无符合条件的用户。</p>') + pagination(data);
+  const rows = items.map(user => `<tr><td><a href="#/users/${escapeHtml(encodeURIComponent(user.id))}?${escapeHtml(query)}">${escapeHtml(user.nickname || '未设置昵称')}</a></td><td>${escapeHtml(user.email || '—')}</td><td><span class="user-state state-${escapeHtml(lookup(statuses, user.status) ? user.status : 'unknown')}">${escapeHtml(lookup(statuses, user.status) || '未知状态')}</span></td><td>${dateText(user.created_at)}</td><td>${deletionText(user, now)}</td></tr>`).join('');
+  return header + `<section class="management-list users-workspace"><div class="management-list-title"><h2>账号列表</h2><span>共 ${count(data.total)} 位用户</span></div>` + (rows ? `<div class="admin-table-wrap"><table class="admin-users-table"><thead><tr><th>昵称 / 详情</th><th>邮箱</th><th>状态</th><th>注册时间（北京时间）</th><th>注销状态</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="empty" role="status">暂无符合条件的用户。</p>') + pagination(data) + '</section>';
 }
 
 export function userDetailMarkup({phase = 'loading', data = {}, error = '', query = new URLSearchParams(), now = new Date()} = {}) {
-  const header = `<header><a href="#/users?${escapeHtml(userQuery(query))}">← 返回用户列表</a><h1>用户详情</h1></header>`;
+  const header = `<header class="management-heading"><div><a href="#/users?${escapeHtml(userQuery(query))}">← 返回用户列表</a><h1>用户详情</h1></div></header>`;
   const phaseContent = phaseMarkup(phase, error, '用户详情');
   if (phaseContent) return header + phaseContent;
   const user = data.user || {};
   const action = user.status === 'disabled' ? 'restore' : ['active', 'pending_verification'].includes(user.status) ? 'disable' : null;
   const events = (Array.isArray(data.recent_security_events) ? data.recent_security_events : []).filter(event => event && lookup(auditLabels, event.event) && ['success', 'failure'].includes(event.result)).slice(0, 20);
-  return header + `<section class="review-panel admin-user-detail"><h2>${escapeHtml(user.nickname || '未设置昵称')}</h2><dl><dt>用户编号</dt><dd>${escapeHtml(user.id)}</dd><dt>邮箱</dt><dd>${escapeHtml(user.email)}</dd><dt>脱敏邮箱</dt><dd>${escapeHtml(user.masked_email)}</dd><dt>账号状态</dt><dd>${escapeHtml(lookup(statuses, user.status) || '未知状态')}</dd><dt>邮箱验证时间</dt><dd>${dateText(user.email_verified_at)}</dd><dt>注册时间</dt><dd>${dateText(user.created_at)}</dd><dt>更新时间</dt><dd>${dateText(user.updated_at)}</dd>${user.status === 'pending_deletion' ? `<dt>注销申请时间</dt><dd>${dateText(user.deletion_requested_at)}</dd><dt>计划处理时间</dt><dd>${dateText(user.deletion_scheduled_at)} · ${deletionText(user, now)}</dd>` : ''}</dl><p>时间均为北京时间。${user.status === 'pending_deletion' ? '注销等待期内不能在后台禁用或恢复账号。' : '禁用将立即撤销登录会话；恢复后需重新登录，未验证账号仍需邮箱验证。'}</p>${action ? `<button class="${action === 'disable' ? 'danger' : 'primary'}" data-user-action="${action}">${action === 'disable' ? '禁用账号' : '恢复账号'}</button>` : ''}<p data-user-message role="status"></p></section><section class="review-panel"><h2>最近安全操作</h2>${events.length ? `<ul>${events.map(event => `<li>${lookup(auditLabels, event.event)} · ${event.result === 'success' ? '成功' : '失败'} · ${dateText(event.created_at)}</li>`).join('')}</ul>` : '<p>暂无安全操作记录。</p>'}</section>`;
+  return header + `<section class="review-panel admin-user-detail"><div class="user-profile-heading"><span class="user-avatar" aria-hidden="true">${escapeHtml((user.nickname || '用').slice(0,1))}</span><div><h2>${escapeHtml(user.nickname || '未设置昵称')}</h2><span class="user-state state-${escapeHtml(lookup(statuses,user.status)?user.status:'unknown')}">${escapeHtml(lookup(statuses,user.status)||'未知状态')}</span></div></div><dl><dt>用户编号</dt><dd>${escapeHtml(user.id)}</dd><dt>邮箱</dt><dd>${escapeHtml(user.email)}</dd><dt>脱敏邮箱</dt><dd>${escapeHtml(user.masked_email)}</dd><dt>账号状态</dt><dd>${escapeHtml(lookup(statuses, user.status) || '未知状态')}</dd><dt>同时登录上限</dt><dd>3 台设备</dd><dt>邮箱验证时间</dt><dd>${dateText(user.email_verified_at)}</dd><dt>注册时间</dt><dd>${dateText(user.created_at)}</dd><dt>更新时间</dt><dd>${dateText(user.updated_at)}</dd>${user.status === 'pending_deletion' ? `<dt>注销申请时间</dt><dd>${dateText(user.deletion_requested_at)}</dd><dt>计划处理时间</dt><dd>${dateText(user.deletion_scheduled_at)} · ${deletionText(user, now)}</dd>` : ''}</dl><p>时间均为北京时间。${user.status === 'pending_deletion' ? '注销等待期内不能在后台禁用或恢复账号。' : '禁用会退出该账号所有设备；恢复后需重新登录，未验证账号仍需邮箱验证。'}</p>${action ? `<button class="${action === 'disable' ? 'danger' : 'primary'}" data-user-action="${action}">${action === 'disable' ? '禁用账号' : '恢复账号'}</button>` : ''}<p data-user-message role="status"></p></section><section class="review-panel user-security-panel"><h2>最近安全操作</h2>${events.length ? `<ul>${events.map(event => `<li>${lookup(auditLabels, event.event)} · ${event.result === 'success' ? '成功' : '失败'} · ${dateText(event.created_at)}</li>`).join('')}</ul>` : '<p>暂无安全操作记录。</p>'}</section>`;
 }
 
 export function devMailMarkup({phase = 'loading', data = {}, error = ''} = {}) {

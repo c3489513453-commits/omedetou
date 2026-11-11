@@ -8,7 +8,7 @@
 - 响应是一个完整 Grammar Card Schema 1.2 文档：顶层固定包含 `schema_version`、`generated_at`、`document` 和 `cards`。
 - 数据源是 `data/admin/admin.sqlite3`。查询只选择未归档且已有 `published_payload` 的数据库记录，再逐张通过 Schema 1.2 和高亮语义校验；学习端永远不读取 `draft_payload`。
 - 卡片发布后再次编辑草稿时，API 继续返回上一次 `published_payload`，直到管理员再次发布；归档后不再返回，恢复后重新返回原发布快照。
-- `content.reading` 是非空字符串。存在日文例句时 `usage.example.reading` 是非空字符串；没有日文例句时 `ja` 和 `reading` 同为 `null`。
+- `content.reading` 是非空字符串。`usage.example.reading` 选填，可省略、为 `null` 或留空；没有日文例句时 `reading` 应省略或为 `null`。例句音频使用日文原文。
 - 每个 `usage.example.highlights` 是后台最终发布范围；客户端不得根据语法标题重新匹配。
 - `start`／`end` 是 UTF-16 code unit 半开区间 `[start, end)`；`surface` 必须与正文范围逐字一致，同一 `group` 表示一次语法匹配中的不连续片段，重复出现使用不同 group。
 - API 不返回 Dify 候选字段 `grammar_matches`。
@@ -46,3 +46,19 @@
 ## 变更流程
 
 修改 Schema 版本、偏移标准、范围语义、分页、筛选、搜索、来源过滤、鉴权、增量同步、CORS、错误码或用法展开行为前，必须同步更新卡片数据合同、审核发布合同、学习 API 测试和移动端消费文档。移动端不得以管理接口 `/api/cards` 替代本接口。
+# 2026-11-09 教材语法目录与收藏
+
+新增 `GET /api/learning/grammar-library?book_title=<scope_title>`：返回当前用户可学习教材卡片的 `card_id, learned, favorite, wrong_count`，只读，不创建学习会话。已学按父卡全部有效用法的综合记忆记录判定；错次累加含义与接续历史。前端目录整本展示，不受首页预选等级影响。
+
+新增 `PUT /api/learning/grammar-library/{card_id}/favorite`，请求 `{favorite: boolean}`：幂等按账号收藏/取消收藏，须认证及 CSRF 校验，并遵守教材上架与完整发布可见性。迁移 `0020_grammar_favorites` 创建独立表，现有学习数据不回填或重写。
+
+
+## 2026-11-10：合并含义题
+
+综合 answer 新增可选 group_meanings（StrictBool，默认 false）；新客户端传 true，答对 meaning 时服务端基于当前已发布教材分组，只通过同语法的含义阶段。其它卡片与接续不自动通过。完成日期覆盖本次新增完成的所有用法单位。旧客户端及已有进度不批量迁移。见 docs/frontend/handoffs/grouped-meaning-2026-11-10.md。
+
+## 2026-11-11：拼图语法数量
+
+拼图日历 `grammar_completed` 为非负整数或 `null`：缺少日期的旧学习日返回 `null`，不能解释成 0。月汇总 `month_grammar_completed` 同样允许 `null`（无已知日期且历史不完整）；有已知日期则继续返回已知数量，`grammar_statistics_complete=false` 表示历史未完全覆盖。
+
+带 `grammar_keys` 的综合记录按教材与语法归组，同语法全部用法完成才记 1 条，归属最后用法完成日；同月去重，后续轮次重新完成可在相应日期再次计数。旧记录无身份映射时保留原单位统计，不回填日期或改写学习状态。详见 `docs/frontend/handoffs/puzzle-grammar-count-2026-11-11.md`。

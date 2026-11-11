@@ -15,11 +15,11 @@ function weekMarkup(data,viewState){
 
 function selectedSummary(data, selectedDate) {
   const count = value => Number.isInteger(value) && value >= 0 ? String(value) : '—';
-  const record = (data.calendar ?? []).find(item => item.date === selectedDate && item.mark === 'solid');
-  const grammar = record ? record.grammar_completed : data.month_grammar_completed;
+  const record = (data.calendar ?? []).find(item => item.date === selectedDate);
+  const grammar = selectedDate ? (record ? record.grammar_completed : (data.grammar_statistics_complete === false ? null : 0)) : data.month_grammar_completed;
   const grammarText = Number.isInteger(grammar) && grammar >= 0 ? `学习语法${String(grammar)}个` : '语法数量暂无统计';
-  const text = record ? grammarText : `本月共学习${count(data.learning_days_total)}天，${grammarText}`;
-  const hint = data.grammar_statistics_complete === false ? '旧的综合完成记录没有日期，无法准确补算历史统计' : '';
+  const text = selectedDate ? grammarText : `本月共学习${count(data.learning_days_total)}天，${grammarText}`;
+  const hint = data.grammar_statistics_complete === false ? '仅统计有日期的学习记录，未注明日期的历史记录保持原样' : '';
   return `<aside class="puzzle-day-summary"${hint ? ` title="${hint}"` : ''}>${text}</aside>`;
 }
 

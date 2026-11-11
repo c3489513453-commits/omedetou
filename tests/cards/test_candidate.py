@@ -20,6 +20,32 @@ def valid_candidate():
 
 
 class CandidateTests(unittest.TestCase):
+    def test_frequency_is_optional_metadata_and_not_part_of_grammar_title(self):
+        data=valid_candidate()
+        data['cards'][0]['content']['grammar']='～という（频次：10次）'
+        cleaned=extract_candidate_json(json.dumps(data,ensure_ascii=False))
+        self.assertEqual(cleaned['cards'][0]['content']['grammar'],'～という')
+        self.assertEqual(cleaned['cards'][0]['source']['exam_frequency']['count'],10)
+        _,errors=check_candidate(json.dumps(cleaned,ensure_ascii=False),'chunk_0001')
+        self.assertEqual(errors,[])
+    def test_exam_source_without_frequency_is_valid_and_optional(self):
+        data=valid_candidate()
+        data['cards'][0]['source']['exam_frequency']={'sources':['N5-2017.7真题']}
+        checked,errors=check_candidate(json.dumps(data,ensure_ascii=False),'chunk_0001')
+        self.assertEqual(errors,[])
+        self.assertNotIn('count',checked['cards'][0]['source']['exam_frequency'])
+        for invalid in [{'count':-1},{'sources':[17]},{'count':2,'start_year':2017}]:
+            data['cards'][0]['source']['exam_frequency']=invalid
+            _,errors=check_candidate(json.dumps(data,ensure_ascii=False),'chunk_0001')
+            self.assertTrue(errors,invalid)
+
+    def test_accepts_workflow_title_reading_without_requiring_it_for_legacy_candidates(self):
+        data = valid_candidate()
+        data['cards'][0]['content']['reading'] = 'わけではない'
+        checked, errors = check_candidate(json.dumps(data, ensure_ascii=False), 'chunk_0001')
+        self.assertEqual(errors, [])
+        self.assertEqual(checked['cards'][0]['content']['reading'], 'わけではない')
+
     def test_first_example_removes_matches_belonging_to_second_sentence_even_with_same_surface(self):
         data = valid_candidate()
         example = data["cards"][0]["content"]["usages"][0]["example"]

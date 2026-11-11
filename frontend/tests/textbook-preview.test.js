@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dailyOptions, planDays, mountTextbookPreview } from '../lib/textbook-preview.js';
 
-test('daily goals include the exact book size without exceeding it', () => {
-  assert.deepEqual(dailyOptions(125), [50, 100, 125]);
+test('daily goals retain fifty-item tiers and use the remaining quantity for the last tier', () => {
+  assert.deepEqual(dailyOptions(125), [50, 100, 25]);
   assert.deepEqual(dailyOptions(30), [30]);
   assert.deepEqual(dailyOptions(100), [50, 100]);
+  assert.deepEqual(dailyOptions(85), [50, 35]);
   assert.deepEqual(dailyOptions(0), []);
 });
 test('completion estimate uses remaining grammar and rounds up partial days', () => {

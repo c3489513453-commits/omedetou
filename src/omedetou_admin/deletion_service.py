@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .models import (Card, ImportBatch, ImportConflict, ProcessingJob, JobStatus,
     ConnectionCandidate, ConnectionGenerationJob, ConnectionRawCandidate, ConnectionExercise,
     ConnectionExerciseVersion, ConnectionPublication, ConnectionReviewIssue,
-    AudioAsset, AudioJobItem, AudioJob, AudioJobStatus, AudioJobItemStatus, Textbook)
+    AudioAsset, AudioJobItem, AudioJob, AudioJobStatus, AudioJobItemStatus, Textbook, GrammarRelease)
 
 
 class DeletionService:
@@ -29,7 +29,7 @@ class DeletionService:
         assets=list(self.session.scalars(select(AudioAsset).where(AudioAsset.card_id.in_(ids)))) if ids else []
         asset_ids=[a.id for a in assets]
         items=list(self.session.scalars(select(AudioJobItem).where(AudioJobItem.asset_id.in_(asset_ids)))) if asset_ids else []
-        return {'connection_candidates':candidates,'connection_generation_jobs':jobs,
+        return {'grammar_releases':list(self.session.scalars(select(GrammarRelease).where(GrammarRelease.card_id.in_(ids)))) if ids else [],'connection_candidates':candidates,'connection_generation_jobs':jobs,
             'connection_raw_candidates':list(self.session.scalars(select(ConnectionRawCandidate).where(ConnectionRawCandidate.job_id.in_([j.id for j in jobs])))) if jobs else [],
             'connection_exercises':exercises,
             'connection_exercise_versions':list(self.session.scalars(select(ConnectionExerciseVersion).where(ConnectionExerciseVersion.exercise_id.in_(exercise_ids)))) if exercise_ids else [],

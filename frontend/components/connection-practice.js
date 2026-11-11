@@ -60,7 +60,7 @@ export function renderConnectionPractice({ exercise, previousExercise = null, cu
     </article>`, { neighbors: total > 1, swipe: true, swipeRole: "connection-swipe-card", ...stageOptions })}
     <footer class="connection-card-footer">${saveError ? `<p role="alert">练习进度保存失败，请重试。</p>` : ""}
     ${saveError && !answeredCorrect ? '<button type="button" class="practice-primary" data-action="retry-connection-wrong">错题记录保存失败，重试</button>' : ""}
-    ${answeredCorrect && (saveError || saving) ? `<button type="button" class="practice-primary" data-action="next-connection"${saving ? " disabled" : ""}>${saving ? "正在保存…" : "重试保存"}</button>` : ""}
+    ${answeredCorrect && saveError ? `<button type="button" class="practice-primary" data-action="next-connection"${saving ? " disabled" : ""}>重试保存</button>` : ""}
     <span class="app-brand">おめでどう</span></footer>
   </main>`;
 }
@@ -92,6 +92,6 @@ export function updateConnectionFeedback(root, { exercise, selectedOptionId, ans
   const previous = root.querySelector("[data-action='review-previous-connection']");
   if (previous && (answeredCorrect || saving)) previous.disabled = true;
   const footer = root.querySelector('.connection-card-footer');
-  if (footer) footer.innerHTML = `${answeredCorrect && saving ? '<button type="button" class="practice-primary" disabled>正在保存…</button>' : ''}<span class="app-brand">おめでどう</span>`;
+  if (footer) footer.innerHTML = '<span class="app-brand">おめでどう</span>';
   return true;
 }

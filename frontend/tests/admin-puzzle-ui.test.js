@@ -29,7 +29,11 @@ test('uploaded assets and configured months share one editable list', () => {
   assert.match(html, /data-delete-asset="3"/);
   assert.match(html, /data-delete-puzzle="8"/);
   assert.doesNotMatch(html, /<label>名称/);
-  assert.doesNotMatch(html, /<label>生效月份/);
+  assert.doesNotMatch(html.slice(html.indexOf('<table')), /<label>生效月份/);
+  assert.match(html, /data-puzzle-search/);
+  assert.match(html, /data-puzzle-status/);
+  assert.match(html, /data-puzzle-month/);
+  assert.match(html, /aria-label="拼图分页"/);
   assert.doesNotMatch(html, /配置选中的图片/);
   assert.doesNotMatch(html, /<h2>月份拼图<\/h2>/);
   assert.doesNotMatch(html, /<h2>发放记录<\/h2>/);

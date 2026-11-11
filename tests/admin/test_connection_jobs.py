@@ -61,6 +61,26 @@ def test_saved_raw_candidate_resumes_without_second_dify_call(db_session):
     assert dify.calls == 0
 
 
+def test_retry_revalidates_saved_raw_candidate_without_second_dify_call(db_session):
+    item = published_candidate(db_session)
+    dify = FakeDify()
+    service = ConnectionJobService(db_session, dify)
+    job = service.get(service.enqueue([item.id]).job_ids[0])
+    job.status = "generation_failed"
+    job.candidate.status = "generation_failed"
+    job.raw_candidates.append(ConnectionRawCandidate(
+        raw_output=FakeDify().run({}, "x"), parsed_payload=None,
+        schema_version="1.0", workflow_version=job.workflow_version,
+    ))
+    db_session.commit()
+
+    service.retry(job.id)
+
+    assert service.run_next().status == "persisted"
+    assert dify.calls == 0
+    assert len(job.raw_candidates) == 1
+
+
 def test_retry_discards_unparsed_raw_candidate_and_requests_fresh_generation(db_session):
     item = published_candidate(db_session); dify = FakeDify(); service = ConnectionJobService(db_session, dify)
     job_id = service.enqueue([item.id]).job_ids[0]

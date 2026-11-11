@@ -14,10 +14,28 @@ from .schemas import ProcessingJobCreate
 PIPELINE_VERSION = "1.2-highlights-v1"
 
 
+def empty_completed_job(job):
+    summary = job.result_summary or {}
+    return job.status == JobStatus.COMPLETED and summary.get('imported') == 0 and summary.get('card_count') == 0 and summary.get('conflicts', 0) == 0
+
+
 def prepare_processing_retry(job):
     from .input_checks import input_blocked
     if input_blocked(job):
         raise ValueError('材料未通过输入检查或尚待管理员核对，请先核对输入内容，不能重复生成。')
+    if empty_completed_job(job):
+        from pathlib import Path
+        from uuid import uuid4
+        import shutil
+        paths = dict(job.artifact_paths or {})
+        for key in ('intermediate', 'candidate', 'final', 'review_candidates'):
+            value = paths.pop(key, None)
+            if value and Path(value).is_file():
+                archive = Path(value).with_name(f'{key}-empty-{uuid4().hex}.json')
+                shutil.copy2(value, archive)
+                paths[f'previous_empty_{key}'] = str(archive)
+        job.artifact_paths = paths
+        job.last_safe_stage = None
     if job.last_safe_stage == 'imported':
         raise ValueError('内容已导入，请先在知识卡片中核对修正，避免重复导入')
     if job.last_safe_stage == 'generated':
@@ -83,7 +101,7 @@ class ProcessingService:
             if textbook is None:
                 from uuid import uuid4
                 from .textbooks import BLUE_DESCRIPTION
-                textbook = Textbook(id=uuid4().hex, title=title, scope_title=title, levels=request.coverage_levels, description=BLUE_DESCRIPTION if "蓝宝书" in title else "", color="#687e87")
+                textbook = Textbook(id=uuid4().hex, title=title, scope_title=title, listed=False, levels=request.coverage_levels, description=BLUE_DESCRIPTION if "蓝宝书" in title else "", color="#687e87")
                 self.session.add(textbook); self.session.flush()
         request.book_title = textbook.scope_title
         request.textbook_id = textbook.id
@@ -137,8 +155,12 @@ class ProcessingService:
         job = self.session.get(ProcessingJob, job_id)
         if job is None:
             raise KeyError(job_id)
-        if job.status != JobStatus.FAILED:
+        if job.status != JobStatus.FAILED and not empty_completed_job(job):
             raise ValueError("只有失败或中断的任务可以重试")
+        if empty_completed_job(job):
+            from .models import Card, ImportBatch
+            if self.session.scalar(select(Card.id).join(ImportBatch, Card.import_batch_id == ImportBatch.id).where(ImportBatch.processing_job_id == job.id).limit(1)):
+                raise ValueError('该任务已有导入卡片，请在卡片管理中处理，不能按空任务重跑')
         prepare_processing_retry(job)
         self.session.commit()
         return job

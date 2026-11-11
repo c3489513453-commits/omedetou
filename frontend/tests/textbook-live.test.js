@@ -99,8 +99,8 @@ test('live shelf contains only server books and saves selected book plan before 
   assert.match(h.root.innerHTML, /真实教材 &lt;A&gt;/); assert.doesNotMatch(h.root.innerHTML, /新完全掌握|蓝宝书|850/);
   h.click('[data-book="1"]'); await h.click('[data-tp="confirm"]');
   assert.deepEqual(calls, [['select', second.id]]); assert.equal(h.selection.scope_title, second.scope_title);
-  assert.match(h.root.innerHTML, /制定计划/); assert.match(h.root.innerHTML, /每日 3 个/);
-  await h.click('[data-tp="confirm"]'); assert.deepEqual(calls[1], ['plan', second.id, 3]);
+  assert.match(h.root.innerHTML, /制定计划/); assert.match(h.root.innerHTML, /每日 2 个/);
+  await h.click('[data-tp="confirm"]'); assert.deepEqual(calls[1], ['plan', second.id, 2]);
   assert.equal(h.closed, 1); assert.equal(h.root.innerHTML, '<p>学习首页</p>'); h.view.dispose();
 });
 
@@ -216,8 +216,8 @@ test('pending polling becomes selectable only after server reports ready and sto
   h.view.dispose(); await callbacks[0](); assert.equal(lists, 1);
 });
 
-test('existing arbitrary daily plans remain selectable alongside the standard book amounts', () => {
-  assert.deepEqual(dailyOptions(125, 10), [10, 50, 100, 125]);
+test('plan picker uses fifty-item increments instead of inserting an old arbitrary amount', () => {
+  assert.deepEqual(dailyOptions(125, 10), [50, 100, 25]);
   assert.deepEqual(dailyOptions(0, 10), []);
 });
 

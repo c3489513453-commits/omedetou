@@ -1,7 +1,9 @@
 from __future__ import annotations
+from ..review_policy import advisory_issue, effective_card_status
 
 import math
-from pydantic import BaseModel
+from typing import Literal
+from pydantic import BaseModel, Field
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy import select
@@ -25,8 +27,9 @@ def _summary(card: Card) -> dict:
     from ..grammar_release import release_state
     db=object_session(card)
     release=release_state(db,card) if db else None
-    status=card.workflow_status.value
-    if release and release['managed'] and status==WorkflowStatus.PUBLISHED.value and release['status']!='published':
+    status=effective_card_status(card).value
+    if release and release['managed'] and release['status']=='unpublished':status=WorkflowStatus.ARCHIVED.value
+    elif release and release['managed'] and status==WorkflowStatus.PUBLISHED.value and release['status']!='published':
         status=WorkflowStatus.EDITED_PENDING_CONFIRMATION.value if release['live_version'] is not None and release['status']!='unpublished' else WorkflowStatus.ARCHIVED.value
     return {
         "id": card.id,
@@ -37,7 +40,7 @@ def _summary(card: Card) -> dict:
         "source_display": source.get("display"),
         "level": source.get("level"),
         "version_number": card.version_number,
-        "issues": [{"type": issue.issue_type, "message": issue.message} for issue in card.issues if not issue.resolved],
+        "issues": [{"type": issue.issue_type, "message": issue.message, "blocking": issue.blocking and not advisory_issue(issue)} for issue in card.issues if not issue.resolved],
     }
 
 
@@ -182,7 +185,7 @@ def save_split_draft(card_id: str, update: SplitDraftUpdate, request: Request):
 
 @router.post("/{card_id}/publish")
 def publish(card_id: str, request: Request):
-    # Older admin tabs use this URL. They must enter the same preparation gate.
+    # Older admin tabs use this URL. Keep it an explicit card-only review.
     return review_complete(card_id,request)
 
 
@@ -194,28 +197,14 @@ def archive(card_id: str, request: Request):
 
 @router.post("/{card_id}/review-complete")
 def review_complete(card_id: str, request: Request, update: ReviewCompleteRequest | None = None):
-    try:
-        if update and update.connection_choice not in {'only','add','skip'}:
-            raise HTTPException(422,'invalid connection exercise choice')
-        with request.app.state.session_factory() as session:
-            from ..textbooks import book_scope,sync_legacy_textbooks
-            from ..models import Textbook
-            card=session.get(Card,card_id)
-            if not card:raise HTTPException(404,'卡片不存在')
-            scope=book_scope(card.draft_payload)
-            book=session.scalar(select(Textbook).where(Textbook.scope_title==scope))
-            if not book:
-                sync_legacy_textbooks(session);session.commit()
-                book=session.scalar(select(Textbook).where(Textbook.scope_title==scope))
-            if not book:raise HTTPException(409,'请先为语法指定归属教材，再审核并生成后续')
-            version=card.version_number;book_id=book.id
-        from ..grammar_workflow import run_grammar_action
-        run_grammar_action(request.app,book_id,card_id,'prepare',version)
-        return get_card(card_id,request)
-    except PublishBlocked as exc:
-        raise HTTPException(409, str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(409, str(exc)) from exc
+    if update and update.connection_choice not in {'only','add','skip'}:
+        raise HTTPException(422,'invalid connection exercise choice')
+    with request.app.state.session_factory() as db:
+        card=db.get(Card,card_id)
+        if card is None:raise HTTPException(404,'卡片不存在')
+        version=card.version_number
+    # Compatibility for earlier review buttons: approval only, never generation.
+    return review_only(card_id,CardReviewOnlyRequest(expected_version=version),request)
 
 
 @router.post("/{card_id}/restore")
@@ -229,3 +218,76 @@ def versions(card_id: str, request: Request):
     with request.app.state.session_factory() as session:
         rows = session.scalars(select(CardVersion).where(CardVersion.card_id == card_id).order_by(CardVersion.version_number)).all()
         return [{"version_number": item.version_number, "action": item.action, "created_at": item.created_at} for item in rows]
+
+
+class CardReviewOnlyRequest(BaseModel):
+    expected_version: int = Field(ge=1)
+
+
+@router.post('/{card_id}/review-only')
+def review_only(card_id: str, body: CardReviewOnlyRequest, request: Request):
+    try:
+        with request.app.state.session_factory() as db:
+            card=db.get(Card,card_id)
+            if card is None:raise HTTPException(404,'卡片不存在')
+            if card.version_number!=body.expected_version:raise VersionConflict('卡片版本已变化，请刷新后重试')
+            from ..grammar_workflow import _validation_errors
+            errors=_validation_errors(card)
+            if errors:raise PublishBlocked('知识卡片校验未通过：'+'；'.join(errors[:8]))
+            from ..grammar_release import ensure_release
+            release=ensure_release(db,card);release.auto_release=False
+            service=CardService(db)
+            if service.cards.unresolved_blocking_issues(card_id):
+                service.save_draft(card_id,card.draft_payload,card.version_number)
+            service.publish(card_id)
+            release.prepared_version=card.version_number
+            db.commit()
+        return get_card(card_id,request)
+    except (VersionConflict,PublishBlocked) as exc:raise HTTPException(409,str(exc)) from exc
+
+
+class CardDispositionRequest(CardReviewOnlyRequest):
+    action: Literal['warehouse','publish']
+    learning_modes: list[Literal['cards','meaning','connection','title_audio','example_audio']] | None = Field(default=None,min_length=1)
+    exam_frequency: dict | None = None
+
+
+@router.post('/{card_id}/disposition')
+def set_card_disposition(card_id: str, body: CardDispositionRequest, request: Request):
+    from ..grammar_release import ensure_release,publish_release
+    from ..grammar_workflow import _validation_errors
+    from ..connection_service import ConnectionConflict
+    try:
+        with request.app.state.session_factory() as db:
+            card=db.get(Card,card_id)
+            if card is None:raise HTTPException(404,'卡片不存在')
+            if card.version_number!=body.expected_version:raise VersionConflict('卡片版本已变化，请刷新后重试')
+            release=ensure_release(db,card);release.auto_release=False
+            if body.action=='warehouse':
+                release.suspended=True;release.revision+=1
+                message='已放入仓库，整条语法停止开放，内容和学习记录保留。'
+            else:
+                if body.learning_modes is not None:
+                    if not set(body.learning_modes) & {'cards','meaning','connection'}:
+                        raise ValueError('至少开放一种学习类型')
+                    import copy
+                    updated=copy.deepcopy(card.draft_payload)
+                    updated['source']['learning_modes']=list(dict.fromkeys(body.learning_modes))
+                    from ..learning_modes import modes,ALL_MODES
+                    updated['source']['learning_modes']=[mode for mode in ALL_MODES if mode in modes(updated)]
+                    if 'exam_frequency' in body.model_fields_set:
+                        updated['source']['exam_frequency']=body.exam_frequency
+                    CardService(db).save_draft(card_id,updated,card.version_number,commit=False)
+                errors=_validation_errors(card)
+                if errors:raise PublishBlocked('知识卡片校验未通过：'+'；'.join(errors[:8]))
+                service=CardService(db)
+                unchanged=(card.workflow_status==WorkflowStatus.PUBLISHED and card.draft_payload==card.published_payload and not service.cards.unresolved_blocking_issues(card_id))
+                if not unchanged:service.publish(card_id,commit=False)
+                release.prepared_version=card.version_number
+                # Validate all existing parts before any learner snapshot is switched.
+                publish_release(db,card,request.app.state.audio_storage)
+                message='已按所选学习类型发布，未选择的环节不生成、不作为发布前提。'
+            db.commit()
+        return {'card':get_card(card_id,request),'message':message}
+    except (VersionConflict,PublishBlocked,ValueError,ConnectionConflict) as exc:
+        raise HTTPException(409,str(exc)) from exc

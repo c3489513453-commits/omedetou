@@ -1,9 +1,9 @@
 export const STATUS_META = {
-  pending_review: { label: '待首次审核', icon: '◷' },
+  pending_review: { label: '待校验', icon: '◷' },
   has_issues: { label: '存在问题', icon: '!' },
-  edited_pending_confirmation: { label: '已修改待确认', icon: '✎' },
-  published: { label: '已发布', icon: '✓' },
-  archived: { label: '待发布仓库', icon: '▣' },
+  edited_pending_confirmation: { label: '有修改待校验', icon: '✎' },
+  published: { label: '内容已校验', icon: '✓' },
+  archived: { label: '仓库', icon: '▣' },
   processing_failed: { label: '处理失败', icon: '×' },
 };
 
@@ -11,9 +11,11 @@ export const LIST_FILTERS = {
   statuses: [
     { value: '', label: '全部卡片' },
     { value: 'has_issues', label: '存在问题' },
-    { value: 'pending_review', label: '待首次审核' },
-    { value: 'archived', label: '待发布仓库' },
-    { value: 'published', label: '已发布' },
+    { value: 'pending_review', label: '待校验' },
+    { value: 'edited_pending_confirmation', label: '有修改待校验' },
+    { value: 'processing_failed', label: '处理失败' },
+    { value: 'archived', label: '仓库' },
+    { value: 'published', label: '内容已校验' },
   ],
   sources: [
     { value: '', label: '全部来源' },
@@ -44,17 +46,20 @@ export function renderProcessingForm(type = 'ordinary_pdf', books = [], state = 
   const accept = type==='ordinary_pdf' ? '.pdf,.docx,.png,.jpg,.jpeg,.webp,.bmp' : scanned ? '.pdf,application/pdf' : '.xmind,application/xmind';
   const mode=state.book_mode || (books.length?'existing':'new');
   return `<form id="processing-form" class="processing-form">
-    <label>资料类型<select name="document_type"><option value="ordinary_pdf" ${type==='ordinary_pdf'?'selected':''}>普通 PDF</option><option value="scanned_pdf" ${scanned?'selected':''}>扫描 PDF</option><option value="xmind" ${type==='xmind'?'selected':''}>XMind</option></select></label>
-    <label>原始资料<input name="source_file" type="file" accept="${accept}" required></label>
-    <label>材料名称 <small>选填，默认使用文件名；用于区分本次文件或课次。</small><input name="document_title" value="${esc(state.document_title||'')}" placeholder="例如：第三册第二课"></label>
-    <label>归属教材<select name="book_mode"><option value="existing"${mode==='existing'?' selected':''}>补充已有教材</option><option value="new"${mode==='new'?' selected':''}>新建公共教材</option></select></label>
-    <div data-existing-textbook${mode==='existing'?'':' hidden'}><label>查找教材<input name="textbook_search" type="search" value="${esc(state.textbook_search||'')}" placeholder="搜索教材名称或所属用户"></label><label>选择教材<select name="textbook_id"${mode==='existing'?' required':' disabled'}><option value="">请选择教材</option>${books.map(book=>`<option value="${esc(book.id)}"${state.textbook_id===book.id?' selected':''}>${esc(book.title)} · ${book.custom?'用户教材：'+esc(book.owner_email||book.owner_user_id):'公共教材'}</option>`).join('')}</select></label></div>
+    <div class="processing-form-fields"><section class="processing-form-section" data-processing-step="material"><h3><span>01</span>上传材料</h3>
+    <label class="processing-file-type">资料类型<select name="document_type"><option value="ordinary_pdf" ${type==='ordinary_pdf'?'selected':''}>PDF / 图片 / Word</option><option value="scanned_pdf" ${scanned?'selected':''}>扫描 PDF</option><option value="xmind" ${type==='xmind'?'selected':''}>XMind</option></select></label>
+    <label class="processing-upload-field">原始资料<span class="processing-upload-zone"><strong>选择要解析的文件</strong><small>${type==='xmind'?'XMind 思维导图':scanned?'扫描版 PDF 文档':'PDF · 图片 · Word'}</small><input name="source_file" type="file" accept="${accept}" required></span></label>
+    <label class="processing-material-name">材料名称 <small>选填，默认使用文件名</small><input name="document_title" value="${esc(state.document_title||'')}" placeholder="例如：第三册第二课"></label></section>
+    <section class="processing-form-section" data-processing-step="textbook"><h3><span>02</span>归属教材</h3>
+    <label class="processing-book-mode">归属教材<select name="book_mode"><option value="existing"${mode==='existing'?' selected':''}>补充已有教材</option><option value="new"${mode==='new'?' selected':''}>新建公共教材</option></select></label>
+    <div data-existing-textbook${mode==='existing'?'':' hidden'}><label class="processing-book-search">查找教材<input name="textbook_search" type="search" value="${esc(state.textbook_search||'')}" placeholder="搜索教材名称或所属用户"></label><label>选择教材<select name="textbook_id"${mode==='existing'?' required':' disabled'}><option value="">请选择教材</option>${books.map(book=>`<option value="${esc(book.id)}"${state.textbook_id===book.id?' selected':''}>${esc(book.title)} · ${book.custom?'用户教材：'+esc(book.owner_email||book.owner_user_id):'公共教材'}</option>`).join('')}</select></label></div>
     <div data-new-textbook${mode==='new'?'':' hidden'}><label>新教材名称<input name="book_title" value="${esc(state.book_title||'')}"${mode==='new'?' required':' disabled'} placeholder="提交解析时创建，例如：综合日语第三册"></label><p class="processing-target-hint">提交后创建一本公共教材，之后可继续补充材料。</p></div><p data-textbook-target-hint class="processing-target-hint"></p>
+    </section><details class="processing-form-options"${scanned||state.pdf_start||state.pdf_end?' open':''}><summary><span>03</span>解析范围与等级<small>${scanned?'扫描 PDF 必填':'选填'}</small></summary><div class="processing-options-fields">
     <fieldset class="textbook-levels"><legend>教材语法覆盖范围（可多选）</legend>${['N1','N2','N3','N4','N5'].map(level=>`<label><input type="checkbox" name="coverage_levels" value="${level}">${level}</label>`).join('')}<small>教材覆盖范围与单页／单条语法的等级独立保存。</small></fieldset>
-    ${isPdf ? `<div class="page-fields"><label>PDF 起始页<input name="pdf_start" type="number" min="1" ${scanned?'required':''}></label><label>PDF 结束页<input name="pdf_end" type="number" min="1" ${scanned?'required':''}></label></div>` : ''}
-    ${scanned ? `<label>N 等级<select name="declared_level" required><option value="">请选择</option>${['N1','N2','N3','N4','N5'].map(v=>`<option>${v}</option>`).join('')}</select></label>` : ''}
+    ${isPdf ? `<div class="page-fields"><label>PDF 起始页<input name="pdf_start" type="number" min="1" value="${esc(state.pdf_start||'')}" ${scanned?'required':''}></label><label>PDF 结束页<input name="pdf_end" type="number" min="1" value="${esc(state.pdf_end||'')}" ${scanned?'required':''}></label></div>` : ''}
+    ${scanned ? `<label>N 等级<select name="declared_level" required><option value="">请选择</option>${['N1','N2','N3','N4','N5'].map(v=>`<option${state.declared_level===v?' selected':''}>${v}</option>`).join('')}</select></label>` : ''}</div></details>
     ${type === 'xmind' ? `<fieldset id="xmind-lessons"><legend>选择要处理的课程</legend><p>选择 XMind 文件后，将在本地读取可选课次。</p></fieldset>` : ''}
-    <div class="processing-submit-actions"><button type="submit">开始解析</button><button type="submit" data-full-workflow="true">一键生成全部</button></div><p class="processing-full-hint">一键生成全部：解析并校验知识卡片，再生成接续练习与默认音频。校验问题会保留供后台核对。</p><p id="processing-message" role="status"></p>
+    </div><footer class="processing-form-footer"><div class="processing-submit-actions"><button type="submit">开始解析</button><button type="submit" data-full-workflow="true">一键生成全部</button></div><p class="processing-full-hint">开始解析仅生成知识卡片；一键生成按材料支持的内容生成练习与默认音频。</p><p id="processing-message" role="status"></p></footer>
   </form>`;
 }
 
@@ -104,6 +109,21 @@ export function highlightSurfaceForRange(ja, startValue, endValue) {
   const endsInsidePair = end < text.length && text.charCodeAt(end) >= 0xdc00 && text.charCodeAt(end) <= 0xdfff;
   if (startsInsidePair || endsInsidePair) return null;
   return text.slice(start, end);
+}
+
+export function locateHighlightSurface(ja, surface, startValue = '') {
+  const text = String(ja ?? ''), fragment = String(surface ?? '');
+  const failure = error => ({ start: '', end: '', error });
+  if (!fragment) return failure('请输入需要高亮的原文片段');
+  const matches = [];
+  for (let at = text.indexOf(fragment); at >= 0; at = text.indexOf(fragment, at + 1)) {
+    if (highlightSurfaceForRange(text, at, at + fragment.length) === fragment) matches.push(at);
+  }
+  if (!matches.length) return failure('例句中未找到这个原文片段，请检查文字是否一致');
+  const previous = String(startValue).trim() === '' ? null : Number(startValue);
+  const start = matches.length === 1 ? matches[0] : matches.includes(previous) ? previous : null;
+  if (start === null) return failure('原文片段出现多处，请填写对应起点以选择位置');
+  return { start, end: start + fragment.length, error: '' };
 }
 
 export function validateHighlightRows(ja, rows) {
@@ -173,7 +193,7 @@ export function renderHighlightRow(usageIndex, highlight = {}, rowIndex = 0) {
     <label>组<input data-highlight-field="group" type="number" min="0" value="${esc(highlight.group ?? 0)}"></label>
     <label>UTF-16 起点<input data-highlight-field="start" type="number" min="0" value="${esc(highlight.start ?? 0)}"></label>
     <label>UTF-16 终点<input data-highlight-field="end" type="number" min="1" value="${esc(highlight.end ?? 1)}"></label>
-    <label>原文片段<input data-highlight-field="surface" value="${esc(highlight.surface)}" readonly></label>
+    <label>原文片段<input data-highlight-field="surface" value="${esc(highlight.surface)}" placeholder="输入例句中的文字"></label>
     <button type="button" data-remove-highlight="${usageIndex}-${rowIndex}">删除片段</button>
   </div>`;
 }
@@ -187,22 +207,30 @@ function renderHighlightEditor(usageIndex, example = {}) {
 }
 
 export function renderUsageEditorCards(grammar, reading, variants, usages) {
-  return `<div class="usage-editor-grid">${usages.map((usage, index) => `<article class="usage-editor-card" data-usage-index="${index}">
+  return `<section class="usage-card-switcher"><header class="usage-tabs-header"${usages.length<2?' hidden':''}><strong>知识卡片</strong><div class="usage-card-tabs" role="tablist" aria-label="选择知识卡片">${usages.map((_,index)=>`<button type="button" role="tab" data-usage-tab="${index}" id="usage-tab-${index}" aria-controls="usage-panel-${index}" aria-selected="${index===0}" tabindex="${index===0?0:-1}">${index+1}</button>`).join('')}</div><small data-usage-tab-count>共 ${usages.length} 张</small></header><div class="usage-editor-grid">${usages.map((usage, index) => `<article class="usage-editor-card" data-usage-index="${index}" id="usage-panel-${index}" role="tabpanel" aria-labelledby="usage-tab-${index}"${index?' hidden':''}>
     <div class="usage-card-header"><p class="usage-card-kicker">知识卡片 ${index + 1}</p><button type="button" class="remove-usage" data-remove-usage="${index}" ${usages.length===1?'disabled':''}>移除此用法</button></div>
     <h3 class="usage-card-grammar" lang="ja">${esc(grammar)}</h3>
     <p class="usage-card-reading" lang="ja">${esc(reading)}</p>
     <label>语法标题<input name="grammar-${index}" value="${esc(grammar)}"></label>
-    <label>语法 reading<input name="reading-${index}" value="${esc(reading)}"></label>
+    <label>语法 reading<input name="reading-${index}" value="${esc(reading)}"><small class="reading-field-hint">只填写语法本身的读音，不包含“名词＋”“惯用句”等说明。</small></label>
     <label>变体（每行一项）<textarea name="variants-${index}">${esc((variants || []).join('\n'))}</textarea></label>
     <label>含义<textarea name="usage-${index}-meaning">${esc(usage.meaning)}</textarea></label>
     <label>接续<input name="usage-${index}-connection" value="${esc(usage.connection)}"></label>
     <label>固定搭配（每行一项）<textarea name="usage-${index}-collocations">${esc((usage.collocations || []).join('\n'))}</textarea></label>
     <label>日文例句<textarea name="usage-${index}-ja">${esc(usage.example?.ja)}</textarea></label>
-    <label>例句 reading<textarea name="usage-${index}-reading">${esc(usage.example?.reading)}</textarea></label>
+    <label>例句 reading（选填）<textarea name="usage-${index}-reading" aria-describedby="example-reading-hint-${index}">${esc(usage.example?.reading)}</textarea><small id="example-reading-hint-${index}" class="reading-field-hint">选填，留空不影响审核。例句音频使用日文原文合成。</small></label>
     <label>中文翻译<textarea name="usage-${index}-zh">${esc(usage.example?.zh)}</textarea></label>
     ${renderHighlightEditor(index, usage.example)}
     <label>注意<textarea name="usage-${index}-notes">${esc(usage.notes)}</textarea></label>
-  </article>`).join('')}</div>`;
+  </article>`).join('')}</div></section>`;
+}
+
+export function renderExamInformation(frequency) {
+  if(!frequency||typeof frequency!=='object'||Array.isArray(frequency))return '';
+  const count=Number.isInteger(frequency.count)&&frequency.count>=0?frequency.count:null;
+  const sources=Array.isArray(frequency.sources)?frequency.sources.filter(value=>typeof value==='string'&&value.trim()):[];
+  if(count===null&&!sources.length)return '';
+  return `<section class="exam-information"><h3>考试信息</h3><dl><dt>考过次数</dt><dd>${count===null?'未提供':`${count} 次`}</dd><dt>考试出处</dt><dd>${sources.length?sources.map(esc).join('<br>'):'未提供'}</dd></dl></section>`;
 }
 
 export function renderCompleteCardFields(card) {
@@ -212,6 +240,7 @@ export function renderCompleteCardFields(card) {
     <dl><dt>卡片 ID</dt><dd>${shown(card.id)}</dd><dt>语法</dt><dd>${shown(card.content?.grammar)}</dd><dt>语法 reading</dt><dd>${shown(card.content?.reading)}</dd><dt>变体</dt><dd>${shown(card.content?.variants)}</dd></dl>
     ${usages.map((u, index) => `<article class="usage-audit"><h3>用法 ${index + 1}</h3><dl><dt>含义</dt><dd>${shown(u.meaning)}</dd><dt>接续</dt><dd>${shown(u.connection)}</dd><dt>固定搭配</dt><dd>${shown(u.collocations)}</dd><dt>日文例句</dt><dd>${shown(u.example?.ja)}</dd><dt>例句 reading</dt><dd>${shown(u.example?.reading)}</dd><dt>语法高亮</dt><dd>${renderHighlightPreview(u.example)}</dd><dt>中文翻译</dt><dd>${shown(u.example?.zh)}</dd><dt>注意</dt><dd>${shown(u.notes)}</dd></dl></article>`).join('')}
     <h3>来源信息</h3><dl>${['book_title','display','document_title','document_type','level','volume','lesson','page'].map(k => `<dt>${k}</dt><dd>${shown(source[k])}</dd>`).join('')}</dl>
+    ${renderExamInformation(source.exam_frequency)}
     <h3>复核信息</h3><dl><dt>状态</dt><dd>${shown(review.status)}</dd><dt>问题</dt><dd>${review.issues?.length ? review.issues.map(issue => `<span class="review-problem">${esc(issue)}</span>`).join('') : '空值'}</dd><dt>提取方式</dt><dd>${shown(review.extraction_method)}</dd></dl></section>`;
 }
 

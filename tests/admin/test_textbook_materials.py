@@ -162,7 +162,7 @@ def test_material_migration_backfills_owned_names_without_changing_existing_tabl
     run_revision(engine, command.upgrade, '0016_processing_auto_complete')
     with Session(engine) as db:
         db.add(LearningUser(id='old-owner', status='active')); db.flush()
-        db.add(Textbook(id='old-book',title='原教材',scope_title='private:old',owner_user_id='old-owner')); db.flush()
+        db.execute(text("INSERT INTO textbooks (id,title,scope_title,owner_user_id,description,color,levels,created_at) VALUES ('old-book','原教材','private:old','old-owner','','#687e87','[]',CURRENT_TIMESTAMP)")); db.flush()
         source = SourceFile(filename='another-owner-name.pdf',stored_path='keep.pdf',sha256='f'*64,media_type='application/pdf',size_bytes=3)
         db.add(source); db.flush()
         for index in range(2):
@@ -170,11 +170,12 @@ def test_material_migration_backfills_owned_names_without_changing_existing_tabl
         db.add(ComprehensiveRound(user_id='old-owner',book_title='private:old',state=create_round(['old::0'],3),version=9))
         db.commit()
     tables = set(inspect(engine).get_table_names()) - {'alembic_version'}
+    columns={table:','.join('"'+column['name']+'"' for column in inspect(engine).get_columns(table)) for table in tables}
     with engine.connect() as connection:
-        before = {table: connection.execute(text(f'SELECT * FROM "{table}" ORDER BY rowid')).all() for table in tables}
+        before = {table: connection.execute(text(f'SELECT {columns[table]} FROM "{table}" ORDER BY rowid')).all() for table in tables}
     run_revision(engine, command.upgrade, 'head')
     with engine.connect() as connection:
-        after = {table: connection.execute(text(f'SELECT * FROM "{table}" ORDER BY rowid')).all() for table in tables}
+        after = {table: connection.execute(text(f'SELECT {columns[table]} FROM "{table}" ORDER BY rowid')).all() for table in tables}
     assert before == after
     with Session(engine) as db:
         material = db.scalar(select(TextbookMaterial))

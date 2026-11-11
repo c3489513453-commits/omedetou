@@ -1,5 +1,21 @@
 .worktrees/
 .superpowers/
+
+# Local verification, development environments and account/runtime data.
+.tmp/
+.venv-*/
+node_modules/
+.env.*
+!.env.example
+!*.env.example
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+**/secrets.json
+
+# Unexported design source; application artwork is kept under frontend/assets.
+*.psd
 .tts-trials/
 .venv/
 runtime/
@@ -18,10 +34,3 @@ __pycache__/
 *.egg-info/
 .superpowers/
 
-
-# Local-only services, credentials and acceptance output
-.tmp/
-.venv-admin/
-*.sqlite3
-*.dpapi
-*.psd

@@ -125,4 +125,3 @@ Expected: all tests pass with zero failures.
 - [ ] **Step 5: Run live smoke checks**
 
 Start the existing backend and frontend services, request `/frontend/device-preview.html`, its JS/CSS assets, and `/frontend/`; expect HTTP `200` for each. Confirm the desktop shortcut still points to `scripts/start-omedetou.ps1`.
-

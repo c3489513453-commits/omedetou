@@ -23,6 +23,24 @@ def test_example_reading_change_does_not_change_japanese_audio_slot(db_session):
     assert second[1].source_text==first[1].source_text
 
 
+def test_title_tts_removes_legacy_metadata_without_rewriting_card(db_session, tmp_path):
+    value = published_payload()
+    value['content']['grammar'] = '名词+になくてはならないものである（惯用句）'
+    value['content']['reading'] = 'めい词+になくてはならないものである（惯用く）'
+    card = add_published_card(db_session, value)
+    asset = sync_published_audio_assets(db_session, card)[0]
+    db_session.commit()
+    class Capturing(FakeEngine):
+        def synthesize(self, text, *args):
+            self.text = text
+            return super().synthesize(text, *args)
+    engine = Capturing()
+    service = AudioJobService(db_session, engine, AudioStorage(tmp_path/'audio', copy_transcoder))
+    job = service.create_job([asset.id], scope='asset'); service.run(job.id)
+    assert engine.text == 'になくてはならないものである'
+    assert card.published_payload['content']['reading'] == value['content']['reading']
+
+
 def test_example_japanese_change_only_replaces_its_audio_slot(db_session):
     card=add_published_card(db_session)
     first=sync_published_audio_assets(db_session,card);db_session.commit()
@@ -130,3 +148,24 @@ def test_changed_audio_source_during_synthesis_does_not_publish_stale_output(db_
     item=db_session.scalar(select(AudioJobItem).where(AudioJobItem.job_id==job.id))
     assert item.status==AudioJobItemStatus.FAILED and '来源' in item.error_summary
     assert not list((tmp_path/'audio').rglob('*.mp3'))
+
+
+@pytest.mark.parametrize('value',[None,'',' ',False])
+def test_card_review_and_audio_accept_optional_example_reading(db_session,value):
+    from omedetou_admin.card_service import CardService
+    from omedetou_admin.grammar_workflow import _validation_errors
+    from test_grammar_workflow import scoped_ready
+    book,card,candidate,assets=scoped_ready(db_session)
+    payload=copy.deepcopy(card.draft_payload)
+    for usage in payload['content']['usages']:
+        if usage['example'].get('ja'):
+            if value is False:usage['example'].pop('reading',None)
+            else:usage['example']['reading']=value
+    service=CardService(db_session)
+    service.save_draft(card.id,payload,card.version_number)
+    assert not _validation_errors(card)
+    service.publish(card.id)
+    examples=[asset for asset in sync_published_audio_assets(db_session,card) if asset.kind=='example']
+    assert examples
+    for asset in examples:
+        assert asset.adapted_text==payload['content']['usages'][asset.usage_index]['example']['ja']

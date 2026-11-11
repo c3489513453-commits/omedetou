@@ -1,4 +1,6 @@
 import { bindMeaningCardNavigation } from './lib/meaning-card-navigation.js';
+import { createCardFavorites } from './lib/card-favorites.js';
+import { createGrammarLibraryApi } from './data/grammar-library.js';
 import {
   renderLevelSelection,
   renderMeaningComplete,
@@ -133,6 +135,12 @@ export function createMeaningPracticeController({ loadCards = loadLearningCards,
 
   return {
     get view() { return view; },
+    selectUsage(index) {
+      if(answering||!['review','history-review'].includes(view.kind))return;
+      const question=view.question??session?.questions?.[session.currentIndex];
+      if(!Number.isInteger(index)||index<0||index>=(question?.usageCards?.length??1))return;
+      publish({...view,usageIndex:index});
+    },
     start,
     retry: start,
     selectLevel,
@@ -224,8 +232,8 @@ export function renderPracticeView(view, { embedded = false, preferences } = {})
   switch (view.kind) {
     case "level-selection": return renderLevelSelection(view.levels);
     case "question": return renderMeaningQuestion(view.session, preferences);
-    case "review": return renderMeaningReview(view.session, preferences);
-    case "history-review": return renderMeaningHistoryReview(view.session, view.question, preferences, { questionOnly: view.questionOnly });
+    case "review": return renderMeaningReview(view.session, preferences, view.usageIndex??0);
+    case "history-review": return renderMeaningHistoryReview(view.session, view.question, preferences, { questionOnly: view.questionOnly, usageIndex:view.usageIndex??0 });
     case "complete": return renderMeaningComplete(view.session, { returnLabel: embedded ? '返回首页' : returnLabel });
     case "empty": return renderPracticeStatus(view.reason === "empty-level" ? `${view.level} 暂无已发布卡片。` : `${view.level} 的唯一含义不足四个，暂时无法开始练习。`, { returnLabel });
     case "error": return renderPracticeStatus("卡片加载失败，请检查服务后重试。", { error: true, retry: true, returnLabel });
@@ -236,16 +244,18 @@ export function renderPracticeView(view, { embedded = false, preferences } = {})
 export function mountMeaningPracticeBrowserApp() {
   const root = document.querySelector("#app");
   if (!root) return;
+  const favorites=createCardFavorites({root,api:createGrammarLibraryApi()});
   const controller = createMeaningPracticeController({
     practiceProgress: createPracticeProgressClient(),
     deferWrongAnswers: true,
-    onChange(view) { root.innerHTML = renderPracticeView(view); bindMeaningCardNavigation(root, direction => controller.browseHistory(direction)); },
+    onChange(view) { root.innerHTML = renderPracticeView(view); void favorites.bind(); bindMeaningCardNavigation(root, direction => controller.browseHistory(direction)); },
     schedule(commit) { setTimeout(commit, 450); }
   });
   root.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target.closest("button") : null;
     if (!target || !root.contains(target)) return;
     if (target.dataset.level) controller.selectLevel(target.dataset.level);
+    else if (target.dataset.meaningUsageIndex !== undefined) controller.selectUsage(Number(target.dataset.meaningUsageIndex));
     else if (target.dataset.optionId) controller.answer(target.dataset.optionId);
     else if (target.dataset.action === "resume") controller.resume();
     else if (target.dataset.action === "review-previous") controller.reviewPrevious();

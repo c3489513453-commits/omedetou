@@ -67,7 +67,7 @@ class UsageCardDraft(BaseModel):
         example = usage["example"]
         if not isinstance(example, dict):
             raise ValueError("例句必须是对象")
-        if not {"ja", "reading", "zh", "highlights"}.issubset(example):
+        if not {"ja", "zh", "highlights"}.issubset(example):
             raise ValueError("例句缺少必需字段")
         if not isinstance(example["highlights"], list) or not all(isinstance(item, dict) for item in example["highlights"]):
             raise ValueError("例句高亮必须是对象列表")

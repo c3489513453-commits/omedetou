@@ -39,3 +39,11 @@ for (const [name, load] of [
 }
 
 test('practice progress client starts and completes frozen rounds',async()=>{const calls=[];const fetchImpl=async(url,options)=>{calls.push([url,options]);return{ok:true,json:async()=>({id:'s1'})};};const client=createPracticeProgressClient(fetchImpl);await client.start('meaning','N3',['a::0']);await client.completeQuestion('s1','a::0',true);await client.completeSession('s1');assert.deepEqual(calls.map(item=>item[0]),['/api/learning/practice/sessions','/api/learning/practice/sessions/s1/questions/a%3A%3A0/complete','/api/learning/practice/sessions/s1/complete']);});
+
+
+test('comprehensive client explicitly opts into grouped meaning answers',async()=>{
+ let body;
+ const client=createPracticeProgressClient(async(url,options)=>{body=JSON.parse(options.body);return{ok:true,json:async()=>({})};});
+ await client.answerComprehensive({book_title:'教材',version:1,unit:'a::0',kind:'meaning',correct:true});
+ assert.equal(body.group_meanings,true);assert.equal(body.unit,'a::0');
+});

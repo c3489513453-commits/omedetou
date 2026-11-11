@@ -184,7 +184,7 @@ test('registered personal subroutes keep me navigation active and predictable pa
   for (const [route, hash, parent] of [['profile', '#/me/profile', 'me'], ['settings', '#/me/settings', 'me'], ['security', '#/me/security', 'me'], ['clear-learning-data', '#/me/clear-learning-data', 'security'], ['delete-account', '#/me/delete-account', 'security'], ['about', '#/about', 'me']]) {
     assert.equal(resolveRoute(hash), route); assert.equal(canonicalHash(hash), hash); assert.equal(safeIntendedHash(hash), hash);
     const html = renderAppShell(({ profile: renderProfilePage, settings: renderSettingsPage, security: renderSecurityPage, 'clear-learning-data': renderClearLearningDataPage, 'delete-account': renderDeleteAccountPage, about: renderAboutPage })[route]({ phase: 'ready', user, preferences }), { route });
-    assert.match(html, /data-route="me" aria-current="page"/); assert.match(html, new RegExp(`data-route="${parent}"[^>]*>[^<]*返回`));
+    assert.match(html, /data-route="me" aria-current="page"/); assert.match(html, new RegExp(`class="icon-button personal-back"[^>]*data-route="${parent}"[^>]*aria-label="返回`));
   }
 });
 

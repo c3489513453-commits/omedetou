@@ -18,7 +18,7 @@ test('knowledge cards load and bind filters without a JSON upload panel or impor
   await runInNewContext(source + '\ncards()', {
     root, URLSearchParams, safeWorkflowReturn, location: {hash: '#/cards?batch=7&book=book-a'}, sessionStorage: storage,
     api: async path => path === '/api/textbooks' ? {items: []} : {items: [], total: 0, page: 1, pages: 1},
-    LIST_FILTERS, escapeHtml: value => value, bindTextbookFilter() {},
+    LIST_FILTERS, escapeHtml: value => value, bindTextbookFilter() {}, bindContentSelection() {},
     renderImportPanel() { assert.fail('JSON upload panel must not be rendered'); },
   });
   assert.match(root.innerHTML, /知识卡片/);

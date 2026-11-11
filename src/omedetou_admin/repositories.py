@@ -19,7 +19,8 @@ class CardRepository:
             ReviewIssue.blocking.is_(True),
             ReviewIssue.resolved.is_(False),
         )
-        return list(self.session.scalars(statement))
+        from .review_policy import blocking_issue
+        return [issue for issue in self.session.scalars(statement) if blocking_issue(issue)]
 
 
 class ProcessingRepository:

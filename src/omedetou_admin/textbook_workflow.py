@@ -61,6 +61,9 @@ def retry_textbook(app, textbook_id):
                 from .automatic_content import automatic_card
                 if not automatic_card(db, card):
                     continue
+                from .learning_modes import enabled
+                if not enabled(card.published_payload, 'connection'):
+                    continue
                 if not candidate_uses_current_publication(candidate, card) or book_scope(card.published_payload) != book.scope_title:
                     continue
                 failed = [job for job in candidate.generation_jobs if job.status == 'generation_failed']
@@ -69,6 +72,18 @@ def retry_textbook(app, textbook_id):
                     connection_ids.append(job.id)
                 elif candidate.status == 'eligible' and candidate.exercise is None and any(job.status == 'persisted' for job in candidate.generation_jobs):
                     connection_ids.extend(service.enqueue([candidate.id], regenerate=True).job_ids)
+        # Explicit recovery also completes already-generated valid results; no reparse.
+        from .grammar_release import ensure_release,try_auto_release
+        from .review_policy import blocking_issue
+        from .automatic_content import automatic_card
+        for card in db.scalars(select(Card).where(Card.workflow_status==WorkflowStatus.PUBLISHED,Card.published_payload.is_not(None))):
+            if book_scope(card.published_payload)!=book.scope_title or not automatic_card(db,card):continue
+            from .models import GrammarRelease
+            record=db.get(GrammarRelease,card.id)
+            if record and record.suspended:continue
+            if any(card.draft_payload.get(key)!=card.published_payload.get(key) for key in ('content','source')) or any(blocking_issue(issue) for issue in card.issues):continue
+            record=ensure_release(db,card,auto_release=True);record.prepared_version=card.version_number
+            try_auto_release(db,card)
         db.commit()
     for job_id in parse_ids:
         app.state.job_runner.enqueue(job_id)

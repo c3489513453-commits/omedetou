@@ -28,6 +28,7 @@ def test_initial_migration_creates_required_tables(runtime_root: Path) -> None:
 
     assert set(inspect(engine).get_table_names()) == {
         "alembic_version",
+        "grammar_favorites",
         "account_tokens",
         "audio_assets",
         "audio_job_items",

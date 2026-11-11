@@ -135,7 +135,8 @@ test(`wrong connection answer retries its original result; finalization failure=
   // Even an already-queued selection event cannot replace the original choice.
   listeners.get('option_2')();
   const retry = listeners.get("[data-action='next-connection']")();
-  assert.match(root.innerHTML, /data-action="next-connection" disabled/);
+  assert.doesNotMatch(root.innerHTML, /data-action="next-connection"|正在保存/);
+  assert.match(root.innerHTML, /data-connection-option-id="option_2" disabled/);
   await listeners.get("[data-action='next-connection']")();
   assert.deepEqual(reports, [['s1', rawExercise.exercise_id, false], ['s1', rawExercise.exercise_id, false]]);
   assert.equal(starts, 1);
@@ -411,4 +412,33 @@ test('unanswered detail counts as a hint and requires a later clean answer witho
  h.listeners.get('option_2')();h.frame(1);await h.flush();assert.equal(h.reports.length,1);
  h.listeners.get('option_2')();h.frame(1);await h.flush();assert.equal(h.reports.length,2);
  assert.deepEqual(h.reports.map(report=>report[2]),[true,true]);assert.match(h.root.innerHTML,/練習は終わりました/);
+});
+
+
+test('formal connection repeated wrong answers never advance or report completion', async () => {
+ const h=await connectionHistoryHarness();
+ for(let i=0;i<2;i++) {
+   h.listeners.get('option_1')(); await h.flush();
+   assert.equal(h.timers.length,0);
+   assert.equal(h.reports.length,0);
+   assert.match(h.root.innerHTML,/connection-practice-blank is-wrong/);
+   assert.doesNotMatch(h.root.innerHTML,/次の文法/);
+ }
+ h.listeners.get('option_2')(); await h.commit();
+ assert.match(h.root.innerHTML,/data-role="grammar-card"/);
+ assert.equal(h.reports.length,0,'review remains required after correction');
+});
+
+
+test('saving a correct connection answer keeps the footer stable and failures remain retryable', () => {
+ const exercise=normalizeConnectionDocument({schema_version:'1.0',exercises:[rawExercise]}).exercises[0];
+ const props={exercise,current:1,total:1,selectedOptionId:'option_2',answeredCorrect:true};
+ const ready=renderConnectionPractice(props);
+ const saving=renderConnectionPractice({...props,saving:true});
+ assert.equal(saving,ready);
+ assert.doesNotMatch(saving,/正在保存|data-action="next-connection"/);
+ const failed=renderConnectionPractice({...props,saveError:new Error('offline')});
+ assert.match(failed,/练习进度保存失败/);
+ assert.match(failed,/data-action="next-connection"/);
+ assert.match(failed,/重试保存/);
 });

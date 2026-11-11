@@ -1,4 +1,7 @@
 import { createTextbookApi, learningBookFromTextbook } from './data/textbooks.js';
+import { createGrammarLibraryApi } from './data/grammar-library.js';
+import { createCardFavorites } from './lib/card-favorites.js';
+import { mountGrammarLibrary } from './lib/grammar-library.js';
 import { renderCardStage } from './components/page-shell.js';
 import { mountTextbookPreview, mountTextbooks } from './lib/textbook-preview.js';
 import { renderPracticeComplete } from './components/practice-complete.js';
@@ -16,7 +19,7 @@ import { loadLearningCards } from "./data/learning-cards.js";
 import { loadPuzzleRewards } from "./data/puzzle-rewards.js";
 import { createPuzzlePreviewData } from "./data/puzzle-preview.js";
 import { createPracticeProgressClient } from "./data/practice-progress.js";
-import { filterConnectionsByLevel, loadConnectionExercises } from "./data/connection-exercises.js";
+import { filterConnectionsByLevel, loadConnectionExercises, shuffleConnectionOptions } from "./data/connection-exercises.js";
 import { canonicalHash, navigateTo, resolveRoute } from "./lib/app-router.js";
 import { createLearningScope } from "./lib/learning-scope.js";
 import { collectLearningBooks, filterAuxiliaryDeck } from "./lib/learning-books.js";
@@ -118,15 +121,17 @@ export function bindAudioEvents(root, audioPlayer, preferences) {
   if (state) syncAudioButtons(root, state);
 }
 
-export function createAppController({ deferWrongAnswers = false, root, windowLike = globalThis.window, storage = globalThis.localStorage, loadCards = loadLearningCards, loadConnections = loadConnectionExercises, loadPuzzles = loadPuzzleRewards, practiceProgress = null, createPractice = createMeaningPracticeController, renderPractice = renderPracticeView, audioPlayer = null, accountApi = createAccountApi(), authSession = null, textbookApi = null }) {
+export function createAppController({ deferWrongAnswers = false, root, windowLike = globalThis.window, storage = globalThis.localStorage, loadCards = loadLearningCards, loadConnections = loadConnectionExercises, loadPuzzles = loadPuzzleRewards, practiceProgress = null, createPractice = createMeaningPracticeController, renderPractice = renderPracticeView, audioPlayer = null, accountApi = createAccountApi(), authSession = null, textbookApi = null, grammarLibraryApi = createGrammarLibraryApi() }) {
   const scope = createLearningScope({ storage });
   const auth = authSession ?? createAuthSession({ accountApi, locationLike: windowLike.location });
   const player = audioPlayer ?? createAudioPlayer({
     createAudio: url => new windowLike.Audio(url),
     onStateChange: state => syncAudioButtons(root, state)
   });
+  const favorites = createCardFavorites({root,api:grammarLibraryApi,onError:error=>handleAccountError(error,renderGeneration)});
   const positions = new Map();
   let homeBook = null;
+  let grammarLibraryView = null;
   let availableBooks = [];
   let textbookCatalog = null, catalogPromise = null, textbookView = null;
   async function getCatalog() {
@@ -145,6 +150,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
     return books.find(book => book.display === scope.getCurrentBook(auth.getState().user?.id, books)) ?? null;
   };
   let selectedLearningAction = null;
+  let comprehensiveResumeOnly = false;
   let cardDetailsVisible = false;
   let suppressCardClickUntil = 0;
   const auxiliaryScope = deck => {
@@ -153,7 +159,8 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
   };
   const auxiliaryDeck = deck => {
     const selected = auxiliaryScope(deck);
-    return selected ? filterAuxiliaryDeck(deck, selected.bookTitle, selected.levels) : filterDeckByLevel(deck, scope.getLevel());
+    const filtered=selected ? filterAuxiliaryDeck(deck, selected.bookTitle, selected.levels) : filterDeckByLevel(deck, scope.getLevel());
+    return resolveRoute(windowLike.location.hash)==='cards' ? { ...filtered, cards:filtered.cards.filter(card=>!card.source?.learning_modes || card.source.learning_modes.includes('cards')) } : filtered;
   };
   const auxiliaryLabel = deck => {
     const selected = auxiliaryScope(deck);
@@ -195,6 +202,8 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
   }
   const routeTo = route => navigateTo(route, windowLike.location);
   function clearAccountCache() {
+    favorites.reset();
+    grammarLibraryView?.dispose(); grammarLibraryView = null;
     repaintPreferences = null;
     personalPage?.dispose(); personalPage = null;
     textbookView?.dispose(); textbookView = null; textbookCatalog = null; catalogPromise = null;
@@ -271,7 +280,13 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
     root.innerHTML = renderAppShell(renderLearningHome({ status: "loading" }), { route: "learning" });
     bindCommon();
     try {
-      if (textbookApi) catalogPromise = null;
+      favorites.reset();
+      if (textbookApi) {
+        catalogPromise = null;
+        deckPromise = null;
+        grammarDeck = null;
+        connectionPromise = null;
+      }
       const deck = await getDeck();
       if (generation !== renderGeneration || request !== learningRequest || resolveRoute(windowLike.location.hash) !== "learning") return;
       const books = collectLearningBooks(deck);
@@ -280,7 +295,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
       if (!textbookApi && homeBook && practiceProgress?.startComprehensive) {
         const progress = await practiceProgress.startComprehensive(homeBook.display);
         if (generation !== renderGeneration || request !== learningRequest) return;
-        homeBook = { ...homeBook, total: progress.total, completed: progress.completed, round: progress.round, missing: progress.missing, finished: progress.finished };
+        homeBook = { ...homeBook, ...progress };
       }
       if (homeBook) scope.setBookLevels(homeBook.display, scope.getBookLevels(homeBook.display).filter(level => homeBook.levels.includes(level)));
       root.innerHTML = renderAppShell(renderLearningHome({ book: homeBook, selectedLevels: homeBook ? scope.getBookLevels(homeBook.display) : [], selectedAction: selectedLearningAction, status: homeBook ? "ready" : "empty" }), { route: "learning" });
@@ -323,7 +338,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
       event.preventDefault(); toggleDetails();
     });
     root.querySelector("[data-action='exit']")?.addEventListener("click", () => routeTo("learning"));
-    bindAudioEvents(root, player, preferences());
+    bindAudioEvents(root, player, preferences()); void favorites.bind();
     bindStudyPanelEvents(root, { onPanelChange, initialPanels });
     positions.set(level, positionForDeck(positions.get(level), filtered.cards.length));
   }
@@ -387,7 +402,8 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
       const loadedDeck = await getDeck();
       if (generation !== renderGeneration) return;
       grammarDeck = loadedDeck;
-      const filtered = auxiliaryDeck(grammarDeck);
+      const scoped = auxiliaryDeck(grammarDeck);
+      const filtered = { ...scoped, cards: scoped.cards.filter(card => !card.source?.learning_modes || card.source.learning_modes.includes('cards')) };
       const showEmpty = message => {
         root.innerHTML = renderPageStatus(message, { action: { name: "exit", label: "返回学习首页" } });
         root.querySelector("[data-action='exit']")?.addEventListener("click", () => routeTo("learning"));
@@ -406,7 +422,8 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
   function bindPracticeEvents(practice, { initialPanels = [] } = {}) {
     root.querySelectorAll("button").forEach(button => button.addEventListener("click", event => {
       const target = event.currentTarget;
-      if (target.dataset.optionId) practice.answer(target.dataset.optionId);
+      if (target.dataset.meaningUsageIndex !== undefined) practice.selectUsage(Number(target.dataset.meaningUsageIndex));
+      else if (target.dataset.optionId) practice.answer(target.dataset.optionId);
       else if (target.dataset.action === "resume") practice.resume();
       else if (target.dataset.action === "review-previous") practice.reviewPrevious();
       else if (target.dataset.action === "continue-current") practice.continueCurrent();
@@ -414,7 +431,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
       else if (target.dataset.action === "choose-level") practice.chooseLevel();
       else if (target.dataset.action === "retry") void practice.retry();
     }));
-    bindAudioEvents(root, player, preferences());
+    bindAudioEvents(root, player, preferences()); void favorites.bind();
     bindStudyPanelEvents(root, { onPanelChange, initialPanels });
   }
 
@@ -434,7 +451,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
       const feedbackKey = view.kind === 'question' && ['correct','wrong'].includes(feedback) ? `${question?.id}:${view.session?.selectedOptionId}:${feedback}` : null;
       if (feedbackKey && feedbackKey !== lastAnswerFeedback) void player.feedback?.(feedback === 'correct', preferences());
       lastAnswerFeedback = feedbackKey;
-      const nextPresentation = `${view.kind}:${question?.id ?? ''}`;
+      const nextPresentation = `${view.kind}:${question?.id ?? ''}:${view.usageIndex??0}`;
       const changed = presentation !== nextPresentation;
       if (changed) player.stop();
       presentation = nextPresentation;
@@ -453,7 +470,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
         });
       }
       restoreCardScroll(cardView);
-      if (changed && question?.card && ['question', 'review', 'history-review'].includes(view.kind)) autoplayCard(question.card, { example: false, forceTitle: true });
+      if (changed && question?.card && ['question', 'review', 'history-review'].includes(view.kind)) autoplayCard(['review','history-review'].includes(view.kind)?question.usageCards?.[view.usageIndex??0]??question.card:question.card, { example: false, forceTitle: true });
       if (changed && view.kind === 'complete') void player.completion?.(preferences());
     };
     practice = createPractice({
@@ -492,13 +509,13 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
     if ((historyCard || connectionState.reviewCard) && !complete) {
       const reviewAction = historyCard ? 'continue-current-connection' : 'resume-connection';
       root.innerHTML = `<main class="app-shell app-shell--card-browser connection-card-shell">${renderTopBar({ current: index, total: exercises.length, label: '接续练习进度', exitAction: deferWrongAnswers ? 'exit' : reviewAction, exitLabel: deferWrongAnswers ? '退出练习' : '返回当前题' })}${renderCardStage(renderGrammarCard(historyCard ?? connectionState.reviewCard, preferences()), { neighbors: exercises.length > 1, swipe: deferWrongAnswers, swipeRole: 'connection-swipe-card' })}${connectionState.saveError ? '<button class="practice-primary" data-action="retry-connection-wrong">错题记录保存失败，重试</button>' : ''}<footer class="app-brand">おめでどう</footer></main>`;
-      bindAudioEvents(root, player, preferences());
+      bindAudioEvents(root, player, preferences()); void favorites.bind();
       bindStudyPanelEvents(root, { onPanelChange });
     } else {
       root.innerHTML = complete
         ? renderConnectionComplete({ total: exercises.length, reward: connectionState.reward })
         : renderConnectionPractice({ exercise: displayedExercise, previousExercise: index > 0 ? exercises[index - 1] : null, current: index + 1, total: exercises.length, selectedOptionId: displayedAnswer?.selectedOptionId ?? selectedOptionId, answeredCorrect: displayedAnswer?.answeredCorrect ?? answeredCorrect, translationVisible: historyExercise && deferWrongAnswers ? connectionState.historyTranslationVisible ?? displayedAnswer?.translationVisible : connectionState.translationVisible, saving: connectionState.saving, saveError: connectionState.saveError, preferences: preferences() });
-      bindAudioEvents(root, player, preferences());
+      bindAudioEvents(root, player, preferences()); void favorites.bind();
       if (!complete && connectionAudioExercise !== exercises[index]) {
         connectionAudioExercise = exercises[index];
         player.stop();
@@ -704,7 +721,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
         const candidates = deck.cards.filter(card => (card.parent_id ?? card.id) === exercise.cardId);
         const card = candidates.find(card => card.content?.usages?.some(usage => usage.example?.ja === exercise.originalSentence)) ?? candidates.find(card => card.usage_index === exercise.usageIndex) ?? candidates[exercise.usageIndex] ?? candidates[0];
         const example = card?.content?.usages?.find(usage => usage.example?.ja === exercise.originalSentence)?.example ?? card?.content?.usages?.[0]?.example;
-        return { ...exercise, reviewCard: card?.content ? card : null, grammarHighlights: exercise.grammarHighlights?.length ? exercise.grammarHighlights : example?.highlights ?? [] };
+        return shuffleConnectionOptions({ ...exercise, reviewCard: card?.content ? card : null, grammarHighlights: exercise.grammarHighlights?.length ? exercise.grammarHighlights : example?.highlights ?? [] });
       });
       if (!exercises.length) {
         root.innerHTML = renderPageStatus(`当前 ${auxiliaryLabel(deck)} 暂无已发布接续练习。`, { action: { name: "exit", label: "返回学习首页" } });
@@ -785,6 +802,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
   }
 
   function renderRoute() {
+    grammarLibraryView?.dispose(); grammarLibraryView = null;
     textbookView?.dispose(); textbookView = null;
     player.stop();
     repaintPreferences = null;
@@ -809,7 +827,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
     if (guarded !== windowLike.location.hash) { windowLike.location.hash = guarded; renderRoute(); return; }
     if (ACCOUNT_ROUTES.includes(route)) { renderAccountRoute(route, generation); return; }
     if (PERSONAL_ROUTES.includes(route)) { renderPersonalRoute(route, generation); return; }
-    if (['cards', 'meaning-practice', 'connection-practice', 'comprehensive'].includes(route) && !preferences()) {
+    if (['cards', 'grammar-list', 'meaning-practice', 'connection-practice', 'comprehensive'].includes(route) && !preferences()) {
       root.innerHTML = renderPageStatus('正在加载个人设置…', { busy: true });
       void auth.loadPreferences().then(loaded => {
         if (generation === renderGeneration && loaded) renderRoute();
@@ -821,6 +839,25 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
       return;
     }
     if (route === "cards") { void renderCards(generation); return; }
+    if (route === 'grammar-list') {
+      root.innerHTML = renderPageStatus('正在加载语法列表…', { busy: true });
+      void getDeck().then(deck => {
+        if (generation !== renderGeneration) return;
+        const book = selectedBook(deck);
+        if (!book) { root.innerHTML = renderPageStatus('当前教材暂无可学习语法。', { action: { name: 'exit', label: '返回首页' } }); root.querySelector('[data-action="exit"]')?.addEventListener('click', () => routeTo('learning')); return; }
+        grammarLibraryView = mountGrammarLibrary(root, {
+          title: book.title ?? book.display, bookTitle: book.display, cards: filterAuxiliaryDeck(deck, book.display, []).cards, api: grammarLibraryApi,
+          preferences, stopAudio: () => player.stop(), onExit: () => routeTo('learning'),
+          onError: error => handleAccountError(error, generation),
+          bindDetails: () => { bindAudioEvents(root, player, preferences()); void favorites.bind(); bindStudyPanelEvents(root, { onPanelChange }); }
+        });
+      }).catch(error => {
+        if (generation !== renderGeneration || handleAccountError(error, generation)) return;
+        root.innerHTML = renderPageStatus('语法列表加载失败，请重试。', { error: true, action: { name: 'retry-library', label: '重新加载' } });
+        root.querySelector('[data-action="retry-library"]')?.addEventListener('click', renderRoute);
+      });
+      return;
+    }
     if (route === "comprehensive") {
       root.innerHTML = renderPageStatus('正在加载综合学习…', { busy: true });
       void (async () => {
@@ -829,11 +866,15 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
           if (generation !== renderGeneration) return;
           const bookTitle = selectedBook(deck)?.display;
           if (!bookTitle || !practiceProgress?.startComprehensive) throw new Error('综合学习服务不可用');
+          const startNewBatch = !comprehensiveResumeOnly;
+          comprehensiveResumeOnly = false;
           await mountComprehensive({ root, deck, connections, bookTitle, progress: practiceProgress, preferences,
+            startNewBatch,
+            onReload: () => { comprehensiveResumeOnly = true; deckPromise = null; grammarDeck = null; connectionPromise = null; player.stop(); return renderRoute(); },
             onComplete: () => { void player.completion?.(preferences()); },
             onAnswerFeedback: correct => { void player.feedback?.(correct, preferences()); },
             onPresent: (card, kind) => { player.stop(); autoplayCard(card, { example: false, forceTitle: kind === 'meaning' || kind === 'card' }); },
-            bindCard: () => { bindAudioEvents(root, player, preferences()); bindStudyPanelEvents(root, { onPanelChange }); },
+            bindCard: () => { bindAudioEvents(root, player, preferences()); void favorites.bind(); bindStudyPanelEvents(root, { onPanelChange }); },
             onExit: () => routeTo('learning'), onError: error => handleAccountError(error, generation),
             active: () => generation === renderGeneration });
         } catch (error) {
@@ -864,6 +905,7 @@ export function createAppController({ deferWrongAnswers = false, root, windowLik
         if (!refreshed || refreshed !== auth.getState()) return;
         const current = auth.getState().user;
         if (previous?.id !== current?.id || previous?.status !== current?.status || previous?.email_verified_at !== current?.email_verified_at || auth.guard(windowLike.location.hash) !== windowLike.location.hash) { clearAccountCache(); renderRoute(); }
+        else if (textbookApi && resolveRoute(windowLike.location.hash) === 'learning' && !textbookView) renderRoute();
         else if (['cards', 'meaning-practice', 'connection-practice', 'comprehensive'].includes(resolveRoute(windowLike.location.hash)) && !preferences()) renderRoute();
       }).catch(() => {});
     });

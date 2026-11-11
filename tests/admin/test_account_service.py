@@ -93,6 +93,19 @@ def account(db_session, runtime_root):
     return AccountService(auth), user, now
 
 
+@pytest.mark.parametrize('action', ['disable', 'password'])
+def test_security_actions_revoke_all_three_devices(account, action):
+    service, user, _ = account
+    sessions = [service.auth.login(user.email, PASSWORD, f'device-{i}') for i in range(3)]
+    if action == 'disable':
+        service.admin_disable_user(user.id)
+    else:
+        service.change_password(user.id, PASSWORD, 'another secure password')
+    for login in sessions:
+        with pytest.raises(AuthError, match='unauthenticated'):
+            service.auth.authenticate(login.session_token)
+
+
 def seed_learning(factory, user_id, prefix="a"):
     with factory.begin() as db:
         puzzle = db.scalar(select(Puzzle))

@@ -1,4 +1,13 @@
 /* The profile header belongs to the full-width page, rather than a card. */
+/* Settings groups use an opaque card surface above the textured page. */
+.personal-page [data-personal-form="preferences"] > fieldset { display: flow-root; background: var(--color-surface-card); }
+.personal-page [data-personal-form="preferences"] > fieldset > legend { float: left; width: 100%; margin: 0 0 .65rem; padding: 0; font-size: 1rem; font-weight: 600; }
+.personal-page [data-personal-form="preferences"] > fieldset > legend + * { clear: both; }
+.personal-page .personal-page-header { grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; justify-items: stretch; gap: .5rem; }
+.personal-page-header > h1 { grid-column: 2; margin: 0; text-align: center; font-size: 1.5rem; }
+.personal-page .personal-back { color: var(--color-ink-primary); }
+.app-content:has(> .personal-page), .app-content:has(> .personal-page) * { scrollbar-width: none; -ms-overflow-style: none; }
+.app-content:has(> .personal-page)::-webkit-scrollbar, .app-content:has(> .personal-page) *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .app-content--me { container-type: size; padding: 0 0 .9rem; }
 .app-content--me .personal-page { gap: .8rem; padding-bottom: 0; }
 .app-content--me .personal-page:not(.personal-page--home) { padding: max(.85rem, env(safe-area-inset-top)) 1rem 0; }

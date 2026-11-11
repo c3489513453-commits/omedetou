@@ -19,8 +19,8 @@ class MineruMarkdownTests(unittest.TestCase):
         self.assertIn("①彼は", serialized)
         self.assertIn("②空には", serialized)
         self.assertNotIn("THIS_MUST_NOT_SURVIVE", serialized)
-        self.assertNotIn("动词 | 变形", serialized)
-        self.assertTrue(any("表格" in warning for warning in envelope["warnings"]))
+        self.assertIn("动词 | 变形", serialized)
+        self.assertIn("書く | 書いた", serialized)
 
     def test_invalid_extraction_method_is_rejected(self):
         with self.assertRaises(ValueError):

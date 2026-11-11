@@ -14,6 +14,19 @@ test('filters preserve chosen user, textbook and status and escape labels',()=>{
   for(const key of ['origin','owner_user_id','book_id','status','document_type','q'])assert.match(html,new RegExp(`name="${key}"`));
   assert.match(html,/value="user" selected/);assert.match(html,/value="book" selected/);assert.match(html,/&lt;Book&gt;/);assert.match(html,/x&quot;y/);
 });
+
+test('less-used record filters collapse unless a hidden condition is active',()=>{
+ assert.match(renderProcessingFilters(),/class="record-filter-more"/);
+ assert.doesNotMatch(renderProcessingFilters(),/class="record-filter-more"[^>]* open/);
+ assert.match(renderProcessingFilters({}, {book_id:'book'}),/class="record-filter-more"[^>]* open/);
+});
+
+test('normal generation progress is distinct from failure messages',()=>{
+ const html=renderProcessingRecords({items:[{id:'ok',status:'processing',full_workflow:{message:'正在生成音频',card_count:3,connection_count:2,audio_count:1,audio_total:4}}],page:1,pages:1});
+ assert.match(html,/class="record-progress-metrics"/);
+ assert.match(html,/class="record-message record-message--info"/);
+ assert.doesNotMatch(html,/class="job-error"/);
+});
 test('late refresh results and errors cannot overwrite newer filters or a mutation',async()=>{
   const pending=[],paint=[],errors=[];
   const loader=createRecordsLoader({api:url=>new Promise((resolve,reject)=>pending.push({url,resolve,reject})),onData:d=>paint.push(d),onError:e=>errors.push(e.message)});

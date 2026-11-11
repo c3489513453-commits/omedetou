@@ -101,11 +101,12 @@ class ConnectionCandidateRepository:
         return item
 
     def sync_published_card(self, card: Card) -> list[ConnectionCandidate]:
+        from .learning_modes import enabled
         published_version = latest_published_version(card)
         if published_version is None:
             return []
         created: list[ConnectionCandidate] = []
-        for index in range(len(card.published_payload.get("content", {}).get("usages", []))):
+        for index in (range(len(card.published_payload.get("content", {}).get("usages", []))) if enabled(card.published_payload, 'connection') else []):
             try:
                 created.append(self.add_usage(card, index))
             except ValueError:

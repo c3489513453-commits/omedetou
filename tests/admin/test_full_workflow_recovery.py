@@ -63,6 +63,9 @@ def test_automatic_job_stays_active_until_downstream_scheduling_finishes(db_sess
     assert observed == ["validating"]
     with factory() as db:
         assert db.get(ProcessingJob, job_id).status == JobStatus.COMPLETED
+        from omedetou_admin.models import GrammarRelease
+        release=db.scalar(select(GrammarRelease))
+        assert release is not None and release.auto_release is True
 
 
 def test_explicit_full_retry_regenerates_a_deleted_automatic_connection(db_session):

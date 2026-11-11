@@ -200,7 +200,7 @@ def test_nonloopback_hides_all_admin_routes_even_through_frontend_proxy(runtime_
     app = create_app(replace(Settings.from_env(runtime_root), host=host))
     admin_paths = ["/", "/static", "/static/index.html", "/api/users", "/api/users/missing",
                    "/api/users/missing/disable", "/api/dev-mail", "/api/dev-mail/missing",
-                   "/api/cards", "/api/imports/json", "/api/puzzles", "/api/puzzle-assets",
+                   "/api/cards", "/api/imports/json", "/api/puzzles", "/api/puzzle-assets", "/api/puzzles/versions/1/thumbnail",
                    "/api/audio/assets", "/api/audio/health", "/api/dashboard", "/api/integrations/dify"]
     registered = set(app.openapi()["paths"]) | {getattr(route, "path", "") for route in app.routes}
     assert not set(admin_paths) & registered

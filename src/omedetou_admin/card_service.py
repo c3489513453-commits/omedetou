@@ -13,6 +13,8 @@ from omedetou_cards.highlights import validate_highlights
 
 from .models import Card, CardVersion, ImportBatch, ImportConflict, ReviewIssue, WorkflowStatus
 from .repositories import CardRepository
+from .review_policy import advisory_issue, effective_card_status
+from omedetou_cards.reading import example_reading_advisory
 from .schemas import CardDetail, ImportResult, SplitDraftUpdate
 
 
@@ -36,11 +38,11 @@ def _split_card_id(base_id: str, reading: str) -> str:
 def _detail(card: Card) -> CardDetail:
     return CardDetail(
         id=card.id,
-        workflow_status=card.workflow_status.value,
+        workflow_status=effective_card_status(card).value,
         version_number=card.version_number,
         draft_payload=copy.deepcopy(card.draft_payload),
         published_payload=copy.deepcopy(card.published_payload),
-        issues=[{"type": issue.issue_type, "message": issue.message, "blocking": issue.blocking} for issue in card.issues if not issue.resolved],
+        issues=[{"type": issue.issue_type, "message": issue.message, "blocking": issue.blocking and not advisory_issue(issue)} for issue in card.issues if not issue.resolved],
     )
 
 
@@ -76,14 +78,10 @@ def _reading_issues(card: dict) -> list[tuple[str, str]]:
         example = usage.get("example") or {}
         japanese = example.get("ja")
         example_reading = example.get("reading")
-        if "reading" not in example:
-            issues.append(("example_reading_missing", f"用法 {index + 1} 的例句 reading 字段缺失"))
-        elif japanese is None and example_reading is not None:
+        if japanese is None and example_reading is not None:
             issues.append(("example_reading_invalid", f"用法 {index + 1} 没有日文例句，reading 必须为 null"))
-        elif isinstance(japanese, str) and japanese.strip() and (
-            not isinstance(example_reading, str) or not example_reading.strip()
-        ):
-            issues.append(("example_reading_missing", f"用法 {index + 1} 的例句 reading 缺失"))
+        elif example_reading is not None and not isinstance(example_reading,str):
+            issues.append(("example_reading_invalid", f"用法 {index + 1} 的例句 reading 必须为文字或 null"))
     return issues
 
 
@@ -201,7 +199,8 @@ class CardService:
             for item in _reading_issues(incoming):
                 if item not in found_issues:
                     found_issues.append(item)
-            status = WorkflowStatus.HAS_ISSUES if found_issues else WorkflowStatus.PENDING_REVIEW
+            blocking_found=[(kind,message) for kind,message in found_issues if kind!='example_reading_missing' and not(kind=='model_warning' and example_reading_advisory(message))]
+            status = WorkflowStatus.HAS_ISSUES if blocking_found else WorkflowStatus.PENDING_REVIEW
             payload = copy.deepcopy(incoming)
             card = Card(
                 id=incoming["id"],
@@ -214,10 +213,10 @@ class CardService:
             )
             card.versions.append(CardVersion(version_number=1, payload=copy.deepcopy(payload), action="import"))
             for issue_type, message in found_issues:
-                card.issues.append(ReviewIssue(issue_type=issue_type, message=message, blocking=True))
+                card.issues.append(ReviewIssue(issue_type=issue_type, message=message, blocking=not (issue_type=='example_reading_missing' or issue_type=='model_warning' and example_reading_advisory(message))))
             self.session.add(card)
             imported += 1
-            issue_count += len(found_issues)
+            issue_count += len(blocking_found)
 
         if commit:
             self.session.commit()
@@ -232,6 +231,7 @@ class CardService:
         expected_version: int,
         *,
         action: str = "draft",
+        commit: bool = True,
     ) -> CardDetail:
         card = self.cards.get(card_id)
         if card is None:
@@ -273,7 +273,8 @@ class CardService:
         card.versions.append(
             CardVersion(version_number=card.version_number, payload=copy.deepcopy(payload), action=action)
         )
-        self.session.commit()
+        if commit:self.session.commit()
+        else:self.session.flush()
         return _detail(card)
 
     def save_split_draft(self, card_id: str, update: SplitDraftUpdate) -> dict:
@@ -362,7 +363,7 @@ class CardService:
             "split_count": len(groups),
         }
 
-    def publish(self, card_id: str) -> CardDetail:
+    def publish(self, card_id: str, *, commit: bool = True) -> CardDetail:
         card = self.cards.get(card_id)
         if card is None:
             raise KeyError(card_id)
@@ -407,8 +408,9 @@ class CardService:
         ConnectionCandidateRepository(self.session).sync_published_card(card)
         from .audio_assets import DEFAULT_AUDIO_PRESET, sync_published_audio_assets
 
-        sync_published_audio_assets(self.session, card, DEFAULT_AUDIO_PRESET)
-        self.session.commit()
+        sync_published_audio_assets(self.session, card, DEFAULT_AUDIO_PRESET,reuse_compatible=True)
+        if commit:self.session.commit()
+        else:self.session.flush()
         return _detail(card)
 
     def restore_version(self, card_id: str, version: int) -> CardDetail:

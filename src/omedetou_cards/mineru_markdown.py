@@ -14,16 +14,9 @@ def prepare_mineru_markdown(markdown: str, document: dict, extraction_method: st
     lines = markdown.splitlines()
     cleaned: list[str] = []
     warnings: list[str] = []
-    removed_table = False
     for line in lines:
         if DATA_IMAGE.search(line):
             continue
-        if line.lstrip().startswith("|") and line.rstrip().endswith("|"):
-            removed_table = True
-            continue
-        if removed_table and line.strip() and not line.lstrip().startswith("#"):
-            warnings.append("表格后存在可能与语法有关的文字，请复核。")
-            removed_table = False
         cleaned.append(line.rstrip())
 
     blocks: list[ExtractionBlock] = []

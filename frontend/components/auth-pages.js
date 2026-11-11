@@ -2,7 +2,7 @@ const TITLES = { login: '登录', register: '创建账号', 'verify-email': '验
 const MESSAGES = {
   invalid_credentials: '邮箱或密码不正确，请重试。', email_not_verified: '请先验证邮箱，再登录学习。',
   account_disabled: '账号已被停用，请联系管理员。', account_pending_deletion: '账号正在等待注销。',
-  session_replaced: '账号已在另一台设备登录，请重新登录。服务端学习数据仍会保留。',
+  session_replaced: '当前登录已更新，或账号已在另一台设备登录并超过 3 台上限。请重新登录，学习数据仍会保留。',
   session_expired: '登录已过期，请重新登录。', unauthenticated: '登录已过期，请重新登录。',
   invalid_or_expired_token: '链接无效或已过期，请重新申请邮件。', token_already_used: '这个验证链接已使用，请登录或重新申请邮件。',
   network_error: '网络连接失败，请检查网络后重试。', csrf_failed: '安全验证失败，请刷新页面后重试。',

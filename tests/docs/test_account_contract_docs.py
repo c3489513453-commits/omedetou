@@ -55,7 +55,7 @@ def test_account_and_user_data_contracts_freeze_shared_interfaces():
     for contract_term in (
         "card_id + usage_index",
         "exercise_id",
-        "single active session",
+        "three active device sessions",
         "earned puzzle rewards, and reward-qualified days",
         "omedetou_session",
         "X-CSRF-Token",
@@ -70,7 +70,7 @@ def test_pending_deletion_login_has_a_restricted_recovery_session():
     account = (CONTRACTS / "account-auth-api.md").read_text(encoding="utf-8")
 
     assert "pending-deletion users can log in successfully" in account.lower()
-    assert "atomically replaces any prior session" in account
+    assert "atomically replaces the least recently used one" in account
     assert "POST /api/me/cancel-deletion" in account
     assert "POST /api/auth/logout" in account
     assert "only `GET /api/me`, `POST /api/me/cancel-deletion`, and `POST /api/auth/logout`" in account

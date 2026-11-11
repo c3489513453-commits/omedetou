@@ -1,4 +1,4 @@
-"""Database-backed account credentials, one-time tokens, and single-device sessions."""
+"""Database-backed credentials, one-time tokens, and bounded device sessions."""
 
 from __future__ import annotations
 
@@ -78,6 +78,8 @@ class LoginResult:
 
 
 class AuthService:
+    MAX_DEVICE_SESSIONS = 3
+
     def __init__(self, session_factory: sessionmaker[Session], settings: Settings,
                  *, clock: Callable[[], datetime] | None = None):
         self.session_factory = session_factory
@@ -199,7 +201,7 @@ class AuthService:
                 self._send_token(session, user, "verify_email")
         return {"message": "対象のアカウントがある場合、確認メールを送信します。"}
 
-    def login(self, email: str, password: str, ip: str) -> LoginResult:
+    def login(self, email: str, password: str, ip: str, *, current_session: str | None = None) -> LoginResult:
         _, normalized = clean_email(email)
         self.check_rate_limit("login", normalized, ip)
         with self._transaction() as session:
@@ -213,13 +215,26 @@ class AuthService:
             now = self.clock()
             raw, digest = new_opaque_token()
             csrf, csrf_digest = new_opaque_token()
-            row = session.scalar(select(UserSession).where(UserSession.user_id == user.id).with_for_update())
+            # The user lock (and SQLite's write transaction) serializes capacity
+            # checks across workers. An IP address is not a device identity.
+            rows = list(session.scalars(select(UserSession).where(UserSession.user_id == user.id)
+                        .order_by(UserSession.last_seen_at, UserSession.created_at, UserSession.id).with_for_update()))
+            active = [item for item in rows if item.revoked_at is None and aware(item.expires_at) > now]
+            match = re.fullmatch(r"([1-9][0-9]{0,18})\.([A-Za-z0-9_-]{43})", current_session or "")
+            row = next((item for item in active if match and item.id == int(match[1])
+                        and secrets.compare_digest(item.session_token_hash, hash_token(match[2]))), None)
+            replaced = False
             if row is None:
-                # An opaque random selector permits precise replaced-session
-                # errors with the existing unique user/session schema.
+                row = next((item for item in rows if item not in active), None)
+            if row is None and len(active) >= self.MAX_DEVICE_SESSIONS:
+                row = active[0]
+                replaced = True
+            if row is None:
+                # Reusing an evicted selector retains precise replaced-session
+                # errors without retaining the old credential.
                 row = UserSession(id=secrets.randbelow(2**63 - 1) + 1, user_id=user.id)
                 session.add(row)
-            else:
+            if replaced:
                 session.add(SecurityAuditEvent(user_id=user.id, event="login_session_replaced", result="success", created_at=now))
             row.session_token_hash = digest
             row.csrf_token_hash = csrf_digest

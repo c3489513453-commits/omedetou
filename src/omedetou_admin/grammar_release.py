@@ -1,3 +1,4 @@
+from .review_policy import blocking_issue
 """Verified production may change; learners only see a complete release snapshot."""
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -48,6 +49,8 @@ def released_payload(db, card):
 
 
 def released_connections(db, card):
+    from .learning_modes import enabled
+    if not enabled(released_payload(db,card),'connection'):return []
     record = db.get(GrammarRelease, card.id)
     if record is None:
         return None
@@ -121,7 +124,7 @@ def _ready_parts(db, card, storage=None):
     errors = _validation_errors(card)
     if errors:
         raise ValueError('知识卡片校验未通过：' + '；'.join(errors[:5]))
-    if any(not issue.resolved and issue.blocking for issue in card.issues):
+    if any(blocking_issue(issue) for issue in card.issues):
         raise ValueError('知识卡片仍有未核对的问题')
     from .connection_repository import candidate_uses_current_publication
     from omedetou_exercises.eligibility import eligible_usage
@@ -133,7 +136,8 @@ def _ready_parts(db, card, storage=None):
     usages = card.published_payload.get('content', {}).get('usages', [])
     if not usages:
         raise ValueError('知识卡片没有可学习用法')
-    for index in range(len(usages)):
+    from .learning_modes import enabled
+    for index in (range(len(usages)) if enabled(card.published_payload, 'connection') else []):
         candidate = candidates.get(index)
         exercise = candidate.exercise if candidate else None
         if not eligible_usage(card, index).eligible or not exercise or exercise.status not in {'needs_review', 'approved', 'published'}:
@@ -146,14 +150,17 @@ def _ready_parts(db, card, storage=None):
     from .audio_assets import _desired_assets, DEFAULT_AUDIO_PRESET
     current = _assets(db, card)
     assets = []
-    for desired in _desired_assets(card, DEFAULT_AUDIO_PRESET):
+    desired_assets=_desired_assets(card, DEFAULT_AUDIO_PRESET)
+    if enabled(card.published_payload,'title_audio') and not any(item['kind']=='title' for item in desired_assets):
+        raise ValueError('标题读音缺失，请先填写语法 reading，再生成标题音频')
+    for desired in desired_assets:
         asset = current.get(desired['slot_key'])
         if not asset or asset.status not in {AudioAssetStatus.GENERATED, AudioAssetStatus.APPROVED, AudioAssetStatus.PUBLISHED} or not asset.mp3_relative_path:
-            raise ValueError(('标题' if desired['kind'] == 'title' else f'用法 {desired["usage_index"] + 1} 例句') + '音频尚未完成')
+            raise ValueError(('标题' if desired['kind'] == 'title' else f'用法 {desired["usage_index"] + 1} 例句') + '音频尚未完成，请先批量生成未完成音频，再发布卡片')
         if storage and not storage.resolve_public(asset.mp3_relative_path).is_file():
             raise ValueError('音频文件不存在，请重新生成')
         assets.append(asset)
-    if not assets:
+    if not assets and (enabled(card.published_payload, 'title_audio') or enabled(card.published_payload, 'example_audio')):
         raise ValueError('音频尚未完成')
     return exercises, assets
 
@@ -161,7 +168,7 @@ def _ready_parts(db, card, storage=None):
 def release_ready(db, card, storage=None):
     try:
         _ready_parts(db, card, storage)
-        return True, '三项内容已完成，可核对并整条发布'
+        return True, '所选学习类型已就绪，可发布'
     except Exception as exc:
         return False, str(exc)
 
@@ -215,7 +222,7 @@ def try_auto_release(db, card):
 def release_state(db, card):
     record = db.get(GrammarRelease, card.id)
     if not record:
-        return {'managed': False, 'status': 'legacy', 'message': '历史分项发布；审核并生成后纳入统一管理', 'can_publish': False,
+        return {'managed': False, 'automatic': False, 'status': 'legacy', 'message': '历史分项发布；审核并生成后纳入统一管理', 'can_publish': False,
                 'live_version': None, 'prepared_version': None}
     ready, message = release_ready(db, card)
     live_version = (record.live_snapshot or {}).get('card_version')
@@ -229,5 +236,5 @@ def release_state(db, card):
         status = 'updating' if record.live_snapshot else 'preparing'
     if record.live_snapshot and status in {'updating', 'pending_release'}:
         message += '；用户仍使用上次完整发布版本'
-    return {'managed': True, 'status': status, 'message': message, 'can_publish': ready and status != 'published',
+    return {'managed': True, 'automatic': record.auto_release, 'status': status, 'message': message, 'can_publish': ready and status != 'published',
             'live_version': live_version, 'prepared_version': record.prepared_version}

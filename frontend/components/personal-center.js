@@ -13,9 +13,10 @@ const ERRORS = {
   rate_limited: '操作过于频繁，请稍后重试。'
 };
 const routeButton = (route, label) => `<button class="personal-link" type="button" data-route="${route}">${label}</button>`;
+const backButton = (route, label) => `<button class="icon-button personal-back" type="button" data-route="${route}" aria-label="${escape(label)}" title="${escape(label)}">${icon('arrowLeft')}</button>`;
 const avatar = key => `<span class="personal-avatar personal-avatar--${AVATARS.includes(key) ? key : 'avatar_01'}">${icon('user')}</span>`;
 const notice = view => `<p class="personal-notice${view.phase === 'error' ? ' personal-notice--error' : ''}" data-personal-notice role="${view.phase === 'error' ? 'alert' : 'status'}" tabindex="-1" aria-live="${view.phase === 'error' ? 'assertive' : 'polite'}" aria-atomic="true">${escape(view.message)}</p>${view.phase === 'error' && view.acceptedAction ? '<button class="personal-primary" type="button" data-personal-action="retry">重试确认保存结果</button>' : ''}`;
-const frame = (title, view, content, parent = 'me') => `<section class="personal-page" aria-labelledby="personal-title" aria-busy="${['loading', 'busy'].includes(view.phase)}"><header>${parent ? routeButton(parent, parent === 'security' ? '返回账号与安全' : '返回我的') : ''}<h1 id="personal-title">${title}</h1></header>${notice(view)}${content}</section>`;
+const frame = (title, view, content, parent = 'me') => `<section class="personal-page" aria-labelledby="personal-title" aria-busy="${['loading', 'busy'].includes(view.phase)}"><header class="personal-page-header">${parent ? backButton(parent, parent === 'security' ? '返回账号与安全' : '返回我的') : ''}<h1 id="personal-title">${title}</h1></header>${notice(view)}${content}</section>`;
 const stateContent = view => view.phase === 'loading' ? '<p role="status">正在加载个人信息…</p>' : `<button class="personal-primary" type="button" data-personal-action="retry">重试</button>`;
 const errorAttrs = (view, name) => view.fieldErrors?.[name] ? `aria-invalid="true" aria-describedby="personal-${name}-error"` : '';
 const errorText = (view, name) => view.fieldErrors?.[name] ? `<p class="personal-field-error" id="personal-${name}-error">${escape(view.fieldErrors[name])}</p>` : '';
@@ -63,7 +64,7 @@ export function renderSettingsPage(view = {}) {
   if (!view.preferences) return frame('设置', view, stateContent(view));
   const prefs = view.preferences;
   const toggle = (name, label) => `<label class="personal-toggle"><span>${label}</span><input type="checkbox" name="${name}" ${prefs[name] ? 'checked' : ''}></label>`;
-  return frame('设置', view, `<form data-personal-form="preferences" novalidate><fieldset ${view.phase === 'busy' ? 'disabled' : ''}><legend>声音与播放</legend>${toggle('sound_enabled', '声音总开关')}<label class="personal-field" for="personal-volume">音量<input id="personal-volume" name="volume" type="range" min="0" max="100" step="1" value="${escape(prefs.volume)}" ${errorAttrs(view, 'volume')}><output for="personal-volume">${escape(prefs.volume)}%</output></label>${errorText(view, 'volume')}${toggle('autoplay_title_audio', '标题音频自动播放')}${toggle('autoplay_example_audio', '例句音频自动播放')}</fieldset><fieldset ${view.phase === 'busy' ? 'disabled' : ''}><legend>显示</legend>${toggle('show_reading', '显示 Reading')}<label class="personal-field" for="personal-theme">主题<select id="personal-theme" name="theme" ${errorAttrs(view, 'theme')}><option value="system" ${prefs.theme === 'system' ? 'selected' : ''}>跟随系统</option><option value="light" ${prefs.theme === 'light' ? 'selected' : ''}>浅色</option><option value="dark" disabled>深色（即将开放）</option></select></label>${errorText(view, 'theme')}<p class="personal-hint">当前跟随系统与浅色均使用浅色外观。</p></fieldset>${submitButton(view, '保存设置')}</form>`);
+  return frame('设置', view, `<form data-personal-form="preferences" novalidate><fieldset ${view.phase === 'busy' ? 'disabled' : ''}><legend>声音与播放</legend>${toggle('sound_enabled', '声音总开关')}<label class="personal-field" for="personal-volume">音量<input id="personal-volume" name="volume" type="range" min="0" max="100" step="1" value="${escape(prefs.volume)}" ${errorAttrs(view, 'volume')}><output for="personal-volume">${escape(prefs.volume)}%</output></label>${errorText(view, 'volume')}${toggle('autoplay_title_audio', '标题音频自动播放')}${toggle('autoplay_example_audio', '例句音频自动播放')}</fieldset><fieldset ${view.phase === 'busy' ? 'disabled' : ''}><legend>显示</legend>${toggle('show_reading', '练习与简览显示读音')}<label class="personal-field" for="personal-theme">主题<select id="personal-theme" name="theme" ${errorAttrs(view, 'theme')}><option value="system" ${prefs.theme === 'system' ? 'selected' : ''}>跟随系统</option><option value="light" ${prefs.theme === 'light' ? 'selected' : ''}>浅色</option><option value="dark" disabled>深色（即将开放）</option></select></label>${errorText(view, 'theme')}<p class="personal-hint">当前跟随系统与浅色均使用浅色外观。</p></fieldset>${submitButton(view, '保存设置')}</form>`);
 }
 
 export function renderSecurityPage(view = {}) {
@@ -71,7 +72,7 @@ export function renderSecurityPage(view = {}) {
 }
 
 function destructiveForm(view, action, label) {
-  if (view.phase === 'success') return routeButton('me', '返回我的');
+  if (view.phase === 'success') return backButton('me', '返回我的');
   if (view.acceptedAction) return '';
   return `<form data-personal-form="${action}" novalidate>${field(view, 'password', '当前密码', 'password', '', 'current-password')}<label class="personal-toggle"><input type="checkbox" name="confirm" required ${view.phase === 'busy' ? 'disabled' : ''} ${view.fieldErrors?.confirm ? 'aria-invalid="true" aria-describedby="personal-confirm-error"' : ''}><span>我已了解以上影响，确认${label}</span></label>${view.fieldErrors?.confirm ? `<p class="personal-field-error" id="personal-confirm-error">${escape(view.fieldErrors.confirm)}</p>` : ''}${submitButton(view, label, true)}</form>`;
 }
@@ -89,7 +90,7 @@ export function renderAboutPage() {
 }
 
 function renderEmailConfirmation(view) {
-  return frame('验证新邮箱', view, `<p>请使用申请变更邮箱时的账号登录，再确认新邮箱。确认后新的邮箱才会生效。</p>${view.phase === 'success' ? routeButton('profile', '返回个人资料') : `<button class="personal-primary" type="button" data-personal-action="confirm-email" ${view.phase === 'busy' || ['invalid_or_expired_token', 'token_already_used'].includes(view.code) ? 'disabled' : ''}>${view.phase === 'busy' ? '正在验证…' : '确认新邮箱'}</button>${routeButton('profile', '返回个人资料重新申请')}`}`);
+  return frame('验证新邮箱', view, `<p>请使用申请变更邮箱时的账号登录，再确认新邮箱。确认后新的邮箱才会生效。</p>${view.phase === 'success' ? backButton('profile', '返回个人资料') : `<button class="personal-primary" type="button" data-personal-action="confirm-email" ${view.phase === 'busy' || ['invalid_or_expired_token', 'token_already_used'].includes(view.code) ? 'disabled' : ''}>${view.phase === 'busy' ? '正在验证…' : '确认新邮箱'}</button>${backButton('profile', '返回个人资料重新申请')}`}`);
 }
 
 export function renderPersonalPage(route, view) {

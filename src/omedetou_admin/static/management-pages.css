@@ -1,0 +1,111 @@
+/* Account and monthly-reward workspaces share the basic-content visual language. */
+body.management-view main{display:flex;flex-direction:column;gap:14px;height:100dvh;min-width:0;max-width:none;padding:24px 28px;overflow:hidden}
+.management-view main [hidden]{display:none!important}
+.management-view .management-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none;margin:0;min-height:42px}
+.management-view .management-heading h1{font-size:26px;margin:0;line-height:1.4}
+.management-view .management-heading .eyebrow{display:none}
+.management-tag{color:var(--muted);background:#edf0e9;padding:5px 9px;border:1px solid var(--line);border-radius:6px;font-size:11px;white-space:nowrap}
+.management-view main button,.management-view main input,.management-view main select{font:inherit}
+.management-view main button{font-size:12px;padding:7px 11px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;cursor:pointer;white-space:nowrap}
+.management-view main button.primary{background:var(--green);border-color:var(--green);color:#fff}
+.management-view main button.danger{color:var(--red);background:#fffaf7;border-color:#dfbbb4}
+.management-view main button:disabled{opacity:.45;cursor:default}
+.management-view main :is(button,input,select,a):focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.management-view main :is(input,select){border:1px solid var(--line);border-radius:6px;background:white;color:var(--ink);padding:7px 9px;min-width:0;height:34px;font-size:12px;box-sizing:border-box}
+.management-view main input:disabled{background:#f5f5f0;color:var(--muted)}
+.management-view .management-list{display:flex;flex-direction:column;min-height:0;flex:1;margin:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.management-list-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:13px 16px;border-bottom:1px solid var(--line)}
+.management-view main h2{font-size:15px;line-height:1.5;margin:0}
+.management-list-title>span{font-size:11px;color:var(--muted)}
+.management-view .management-filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;flex:none;margin:0;padding:12px 16px;border-bottom:1px solid var(--line);background:transparent}
+.management-view .management-filters label{display:grid;gap:5px;min-width:0;font-size:11px;color:var(--muted)}
+.management-view .management-filters input,.management-view .management-filters select{min-width:0;width:100%}
+.management-view .management-search{flex:1;max-width:440px;min-width:150px!important}
+.management-view .management-filters select{min-width:125px}
+.management-view .management-filters input[type=month]{width:150px}
+.management-view .admin-user-filters{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:12px 14px}
+.management-view .puzzle-upload-section{margin:0;padding:0;border:0;flex:none;background:transparent}
+.management-view .puzzle-upload-form{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:15px 16px;border-radius:10px}
+.management-view .puzzle-upload-form>div{flex:1;min-width:180px}
+.management-view .puzzle-upload-form h2{font-size:14px;margin:0}
+.management-view .puzzle-upload-form p{font-size:11px;color:var(--muted);margin:4px 0 0}
+.management-view .puzzle-upload-form input[type=file]{width:300px;max-width:100%;height:auto;min-height:34px;padding:5px;background:#fafbf7;font-size:11px}
+.management-view input::file-selector-button{font:inherit;background:#edf2e9;color:var(--green);border:0;border-radius:3px;padding:4px 7px;margin-right:7px;cursor:pointer}
+.management-view #puzzle-message{flex-basis:100%;margin:0}
+.management-view #puzzle-message:empty{display:none}
+.management-view :is(.puzzle-table-wrap,.admin-table-wrap){border:0;border-radius:0;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b8c6b9 transparent}
+.management-view :is(.puzzle-table,.admin-users-table){width:100%;border-collapse:collapse;table-layout:fixed;min-width:800px;margin:0}
+.management-view :is(.puzzle-table,.admin-users-table) :is(th,td){padding:12px 16px;border-bottom:1px solid #e4e7df;vertical-align:middle;text-align:left;font-size:12px;overflow-wrap:anywhere}
+.management-view :is(.puzzle-table,.admin-users-table) th{position:sticky;top:0;z-index:1;background:#f0f3eb;color:var(--muted);font-size:11px;font-weight:500;border-bottom:1px solid var(--line)}
+.management-view :is(.puzzle-table,.admin-users-table) tbody tr:last-child td{border-bottom:0}
+.management-view :is(.puzzle-table,.admin-users-table) tbody tr:hover{background:#f7f9f2}
+.management-view .puzzle-table th:first-child{width:145px}
+.management-view .puzzle-table th:nth-child(3){width:160px}
+.management-view .puzzle-table th:nth-child(4){width:100px}
+.management-view .puzzle-table th:last-child{width:210px}
+.management-view .puzzle-table input{width:100%;font-size:12px}
+.management-view .puzzle-image-cell img{display:block;width:56px;height:56px;border:1px solid var(--line);border-radius:5px;object-fit:cover;background:#f0f3ed;color:var(--muted);font-size:10px}
+.management-view .puzzle-table small{display:block;max-width:100%;font-size:10px;color:var(--muted);margin-top:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.management-view .puzzle-replace-picker{position:relative;margin:5px 0 0}
+.management-view .puzzle-replace-picker input{width:1px;min-width:0;height:1px;padding:0;border:0;clip-path:inset(50%)}
+.management-view .puzzle-replace-picker label{display:inline-block;border:0;background:transparent;font-size:10px;color:var(--green);padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.management-view .puzzle-replace-picker:focus-within label{outline:2px solid var(--green);outline-offset:3px}
+.management-view .puzzle-row-actions form{display:inline-block;vertical-align:middle;margin:0 5px 3px 0}
+.management-view .puzzle-row-actions button{margin:0 5px 3px 0;font-size:11px;padding:6px 9px}
+.management-view .puzzle-row-actions [role=status]{font-size:11px;white-space:normal;line-height:1.6;margin:0}
+.management-view .puzzle-row-actions [role=status]:empty{display:none}
+.management-view .puzzle-lock{font-size:11px;color:var(--muted)}
+.management-view .puzzle-table .is-locked{background:#f7f7f1}
+.management-view :is(.puzzle-state,.user-state){display:inline-flex;align-items:center;border:1px solid #dce3dc;border-radius:5px;padding:3px 7px;font-size:11px;background:#f0f3ed;font-weight:500;white-space:nowrap}
+.management-view :is(.puzzle-state.is-published,.state-active){background:#e6f1e9;color:var(--green);border-color:#cddfd2}
+.management-view .state-disabled{color:var(--red);background:#fbefeb;border-color:#ebd3cc}
+.management-view :is(.state-pending_verification,.state-pending_deletion){color:#916126;background:#faf2df;border-color:#ecdfc0}
+.management-view .admin-users-table{min-width:700px}
+.management-view .admin-users-table th:first-child{width:18%}
+.management-view .admin-users-table th:nth-child(2){width:29%}
+.management-view .admin-users-table th:nth-child(3){width:13%}
+.management-view .admin-users-table th:nth-child(4){width:23%}
+.management-view .admin-users-table td{padding-top:16px;padding-bottom:16px}
+.management-view .admin-users-table a{color:var(--green);font-weight:600;text-decoration:none}
+.management-view .admin-users-table a:hover{text-decoration:underline;text-underline-offset:3px}
+.management-view .admin-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;margin:0;padding:10px 16px;border-top:1px solid var(--line);font-size:11px;background:var(--panel)}
+.management-view .empty{flex:1;margin:0;padding:40px 16px;color:var(--muted);font-size:13px;text-align:center}
+body.management-view.user-detail-view main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);grid-template-rows:auto 1fr;height:100dvh;align-items:stretch;overflow:auto}
+.user-detail-view .management-heading{grid-column:1/-1}
+.user-detail-view .management-heading a{font-size:11px;text-decoration:none;color:var(--green);display:block;margin-bottom:7px}
+.user-detail-view .review-panel{min-width:0;margin:0;padding:20px;border-radius:10px;overflow:auto;scrollbar-width:thin}
+.user-profile-heading{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.user-avatar{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#e5ecdf;color:var(--green);font-size:20px;flex:none}
+.management-view .user-profile-heading h2{font-size:18px;margin:0 0 5px}
+.user-detail-view .admin-user-detail dl{grid-template-columns:115px minmax(0,1fr);gap:13px 18px;font-size:12px;margin:0 0 18px}
+.user-detail-view .admin-user-detail p{font-size:11px;color:var(--muted);line-height:1.8}
+.user-security-panel ul{list-style:none;margin:16px 0 0;padding:0}
+.user-security-panel li{font-size:12px;padding:12px 0;border-bottom:1px solid var(--line);line-height:1.7}
+.user-security-panel>p{font-size:12px;color:var(--muted);margin-top:18px}
+@media(max-width:1200px){body.management-view main{padding:20px;gap:12px}.management-view .puzzle-table{min-width:840px}.management-view .puzzle-table th:first-child{width:100px}.management-view .puzzle-table th:last-child{width:200px}}
+@media(max-width:1000px){
+ body.management-view>aside{position:static;width:auto;height:auto;padding:12px 16px}
+ .management-view>aside .brand,.management-view>aside footer,.management-view>aside .nav-group-title{display:none}
+ .management-view>aside nav{display:flex;gap:6px;overflow-x:auto;margin:0;white-space:nowrap}
+ .management-view>aside .nav-group{display:contents}
+ .management-view>aside nav a{flex:none;margin:0;padding:7px 9px;font-size:11px}
+ body.management-view main{margin-left:0;height:calc(100dvh - 61px);padding:16px}
+ body.management-view.user-detail-view main{height:calc(100dvh - 61px);grid-template-columns:minmax(0,1fr) minmax(240px,.85fr)}
+}
+@media(max-width:650px){
+ body.management-view main{padding:14px 10px;gap:10px}
+ .management-view .management-heading h1{font-size:23px}
+ .management-tag{font-size:10px;padding:4px 6px}
+ .management-view .puzzle-upload-form{gap:8px}
+ .management-view .puzzle-upload-form>div{flex-basis:100%}
+ .management-view .puzzle-upload-form input[type=file]{flex:1;width:0}
+ .management-view .management-filters{gap:8px;padding:10px}
+ .management-view .management-search{max-width:none;min-width:0!important;flex-basis:100%}
+ .management-view .management-filters select{min-width:110px}
+ .management-view .management-filters input[type=month]{width:140px}
+ .management-view .management-list-title{padding:10px 12px}
+ .management-view .admin-pagination{padding:8px 10px}
+ body.management-view.user-detail-view main{display:block;height:auto;overflow:visible}
+ .user-detail-view .review-panel{margin-top:14px;padding:16px}
+ .user-detail-view .admin-user-detail dl{grid-template-columns:90px minmax(0,1fr);gap:12px}
+}

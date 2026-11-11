@@ -72,6 +72,32 @@ def _issue(code: str, message: str, *, blocking: bool = True) -> ExerciseIssue:
     return ExerciseIssue(code, message, blocking)
 
 
+def _connection_core_prefix(grammar):
+    parts=re.split(r'[+＋]',grammar,maxsplit=1)
+    if len(parts)!=2 or not re.search(r'名[词詞]|动词|動詞|用言|形容|普通形|简体|簡体|连体|連体',parts[0]):return None
+    core=parts[1].strip().lstrip('～〜~ ')
+    return core[:2] if core else None
+
+
+def connection_prompt_highlights(grammar, sentence, highlights):
+    """Project connection-specific highlights without altering knowledge-card data."""
+    prefix=_connection_core_prefix(grammar)
+    result=[dict(item) for item in highlights]
+    if not prefix:return result
+    boundaries=_utf16_boundaries(sentence)
+    seen=set()
+    for item in result:
+        group=item.get('group')
+        if group in seen:continue
+        seen.add(group)
+        start,end=boundaries.get(item['start']),boundaries.get(item['end'])
+        if start is None or end is None:continue
+        surface=sentence[start:end];at=surface.find(prefix)
+        if at>0 and surface.find(prefix,at+1)<0:
+            item['start']=utf16_offset(sentence,start+at);item['surface']=sentence[start+at:end]
+    return result
+
+
 def finalize_candidate(
     source: ExerciseSource,
     candidate: dict,
@@ -95,13 +121,21 @@ def finalize_candidate(
     locations = _occurrences(source.sentence, answer, group_start)
     line = source.sentence.count("\n", 0, group_start)
     locations = [item for item in locations if source.sentence.count("\n", 0, item.start) == line]
+    adjusted=False
     if not locations:
-        return FinalizationResult(None, (_issue("answer_missing_before_grammar", "语法实例之前没有答案 surface"),))
+        projected=connection_prompt_highlights(source.grammar,source.sentence,target)
+        if projected and projected[0]['start']>group_start_utf16:
+            operand_end=boundaries.get(projected[0]['start'])
+            if operand_end is not None and source.sentence[group_start:operand_end]==answer:
+                locations=[CodepointRange(group_start,operand_end)];target=projected;adjusted=True
+        if not locations:
+            return FinalizationResult(None, (_issue("answer_missing_before_grammar", "接续答案无法定位：请检查例句、高亮与所选语法是否匹配"),))
     if len(locations) != 1:
         return FinalizationResult(None, (_issue("answer_ambiguous", "答案在语法实例之前无法唯一定位"),))
     location = locations[0]
     answer_start, answer_end = utf16_offset(source.sentence, location.start), utf16_offset(source.sentence, location.end)
     for highlight in source.highlights:
+        if adjusted and highlight.get('group')==group and highlight['start']==group_start_utf16:continue
         if answer_start < highlight["end"] and answer_end > highlight["start"]:
             return FinalizationResult(None, (_issue("answer_highlight_overlap", "答案范围与语法高亮重叠"),))
 

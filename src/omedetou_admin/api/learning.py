@@ -54,12 +54,29 @@ def _daily_practice_counts(session, user_id: str, year_month: str) -> dict:
 def _comprehensive_counts(session, user_id, year_month):
     by_date = {}
     complete = True
-    for state in session.scalars(select(ComprehensiveRound.state).where(ComprehensiveRound.user_id == user_id)):
+    for book_title, state in session.execute(select(ComprehensiveRound.book_title, ComprehensiveRound.state).where(ComprehensiveRound.user_id == user_id)):
         dated = set()
         for day, units in state.get("study_dates", {}).items():
             dated.update(units)
             if day.startswith(f"{year_month}-"):
-                by_date.setdefault(int(day[-2:]), set()).update(units)
+                by_date.setdefault(int(day[-2:]), set())
+        # A grammar with several usages counts once, on the day its final usage
+        # completed. Keep dated history even when a unit leaves the current deck.
+        groups = {}
+        identities = state.get("grammar_keys", {})
+        for unit in set(state.get("units", [])) | dated:
+            groups.setdefault(identities.get(unit, unit), []).append(unit)
+        for key, units in groups.items():
+            required = set(units)
+            completed = set()
+            for day, finished in sorted(state.get("study_dates", {}).items()):
+                completed.update(required.intersection(finished))
+                if required <= completed:
+                    if day.startswith(f"{year_month}-"):
+                        by_date[int(day[-2:])].add((book_title, key))
+                    # A later round may complete the same grammar again on a
+                    # different day; monthly totals still deduplicate it.
+                    completed.clear()
         unknown_through = state.get("study_dates_unknown_through")
         if unknown_through:
             if year_month <= unknown_through[:7]: complete = False
@@ -87,14 +104,14 @@ def _puzzle_payload(request: Request, year_month: str, user_id: str) -> dict:
                 "mark": "solid" if day in month_rewards else "thin" if day in month_summaries else None,
                 "meaning_completed": counts_by_day.get(day, {}).get("meaning", 0),
                 "connection_completed": counts_by_day.get(day, {}).get("connection", 0),
-                "grammar_completed": grammar_by_day.get(day, 0) if grammar_complete else None,
+                "grammar_completed": grammar_by_day.get(day, 0 if grammar_complete else None),
                 "piece_id": month_rewards[day].piece_id if day in month_rewards else None,
             }
             for day in sorted(set(month_summaries) | set(month_rewards) | set(counts_by_day) | set(grammar_by_day))
         ]
         month_reward_items = [item for item in rewards if item.year_month == year_month]
         base = {"year_month": year_month, "calendar": calendar, "learning_days_total": len(month_summaries), "reward_days_total": len(month_reward_items),
-                "month_grammar_completed": month_grammar if grammar_complete else None, "grammar_statistics_complete": grammar_complete}
+                "month_grammar_completed": month_grammar if grammar_complete or grammar_by_day else None, "grammar_statistics_complete": grammar_complete}
         if version is None or len(version.pieces) != 25:
             return {**base, "status": "unavailable", "message": "本月拼图尚未开放", "pieces": [], "acquired_count": 0}
         reward_by_piece = {item.piece_id: item for item in month_reward_items}

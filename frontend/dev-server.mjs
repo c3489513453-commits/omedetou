@@ -44,7 +44,7 @@ function proxyRequest(request, response, backendOrigin) {
 function isApprovedAsset(candidate) {
   return /^(index\.html|app\.js|device-preview\.(?:html|js)|theme-lab\.(?:html|js)|meaning-practice(?:-app\.js|-entry\.js|\.html))$/.test(candidate)
     || /^(components|lib)\/[a-z0-9-]+\.js$/.test(candidate)
-    || /^data\/(account-api|connection-exercises|http-error|learning-cards|practice-progress|puzzle-rewards|puzzle-preview|textbooks)\.js$/.test(candidate)
+    || /^data\/(account-api|connection-exercises|grammar-library|http-error|learning-cards|practice-progress|puzzle-rewards|puzzle-preview|textbooks)\.js$/.test(candidate)
     || /^styles\/[a-z0-9-]+\.css$/.test(candidate)
     || /^assets\/audio\/answer-(correct|wrong)\.wav$/.test(candidate)
     || /^assets\/[a-zA-Z0-9_\/-]+\.(ttf|svg|png|webp)$/.test(candidate);
@@ -65,7 +65,8 @@ async function serveStatic(request, response, projectRoot, decodedPath) {
     if (relative.startsWith('..') || path.isAbsolute(relative) || !isApprovedAsset(relative.split(path.sep).join('/'))) { sendJson(response, 404, { error: 'not_found' }); return; }
     const body = await readFile(filePath);
     response.writeHead(200, {
-      "content-type": MIME_TYPES.get(path.extname(filePath).toLowerCase()) ?? "application/octet-stream"
+      "content-type": MIME_TYPES.get(path.extname(filePath).toLowerCase()) ?? "application/octet-stream",
+      "cache-control": "no-store"
     });
     response.end(request.method === 'HEAD' ? undefined : body);
   } catch (error) {

@@ -60,7 +60,8 @@ def enqueue_private_audio(app, textbook_id=None, retry=False):
             if any(asset.synthesis_text_override or asset.style_id != DEFAULT_AUDIO_PRESET.style_id or
                    (asset.version_number > 1 and asset.status != Status.PUBLISHED) for asset in assets.values()):
                 continue
-            desired = {item['slot_key'] for item in _desired_assets(card, DEFAULT_AUDIO_PRESET)}
+            # Startup scheduling respects the previously stored policy; explicit actions prepare new required audio.
+            desired = {item['slot_key'] for item in _desired_assets(card, DEFAULT_AUDIO_PRESET,require_card_audio=False)}
             ids.extend(asset.id for slot,asset in assets.items() if slot in desired and
                 (asset.status == Status.PENDING or retry and asset.status == Status.FAILED))
         if not ids:

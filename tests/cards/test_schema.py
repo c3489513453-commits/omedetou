@@ -26,7 +26,7 @@ class GrammarCardSchemaTests(unittest.TestCase):
 
         self.assertEqual(load_schema("1.1")["title"], "Omedetou Japanese Grammar Cards 1.1")
 
-    def test_v1_1_requires_title_and_non_empty_example_readings(self):
+    def test_v1_1_requires_title_reading_but_allows_empty_example_reading(self):
         missing_title = load_fixture("valid-reading-v1.1.json")
         del missing_title["cards"][0]["content"]["reading"]
         empty_example = load_fixture("valid-reading-v1.1.json")
@@ -34,8 +34,7 @@ class GrammarCardSchemaTests(unittest.TestCase):
 
         with self.assertRaises(ValidationError):
             validate_document(missing_title)
-        with self.assertRaises(ValidationError):
-            validate_document(empty_example)
+        validate_document(empty_example)
 
     def test_v1_1_keeps_null_japanese_example_and_reading_paired(self):
         reading_without_example = load_fixture("valid-reading-v1.1.json")
@@ -45,8 +44,7 @@ class GrammarCardSchemaTests(unittest.TestCase):
 
         with self.assertRaises(ValidationError):
             validate_document(reading_without_example)
-        with self.assertRaises(ValidationError):
-            validate_document(missing_reading_for_example)
+        validate_document(missing_reading_for_example)
 
     def test_valid_highlight_document_uses_complete_v1_2_contract(self):
         data = load_fixture("valid-highlights-v1.2.json")
@@ -119,3 +117,13 @@ class GrammarCardSchemaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_current_schema_accepts_missing_or_empty_example_reading():
+    for version,fixture in [('1.1','valid-reading-v1.1.json'),('1.2','valid-highlights-v1.2.json')]:
+        for value in (None,'',' ',False):
+            data=load_fixture(fixture)
+            example=data['cards'][0]['content']['usages'][0]['example']
+            if value is False:example.pop('reading')
+            else:example['reading']=value
+            validate_document(data)

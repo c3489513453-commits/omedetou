@@ -64,7 +64,7 @@ export function renderMeaningQuestion(session, preferences, progress = null, sta
             const wrong = selected && session.feedback === "wrong";
             const stateClasses = selected ? ` is-selected ${correct ? "is-correct" : wrong ? "is-wrong" : ""}` : "";
             const mark = correct ? "√" : wrong ? "×" : "";
-            return `<button type="button" data-option-id="${escapeHtml(option.id)}" ${readOnly ? 'disabled' : ''} class="practice-option${stateClasses}"><span class="meaning-option-circle" aria-hidden="true"></span><span>${escapeHtml(option.text)}</span>${mark ? `<span class="practice-option__mark" aria-hidden="true">${mark}</span>` : ""}</button>`;
+            return `<button type="button" data-option-id="${escapeHtml(option.id)}" ${readOnly ? 'disabled' : ''} class="practice-option${stateClasses}"><span class="meaning-option-circle" aria-hidden="true"></span><span class="meaning-option-text" title="${escapeHtml(option.text)}">${escapeHtml(option.text)}</span>${mark ? `<span class="practice-option__mark" aria-hidden="true">${mark}</span>` : ""}</button>`;
           }).join("")}
         </div></div>
       </article>`, { neighbors: session.questions.length > 1 || !!session.historyQuestions?.length, swipe: true, ...stage })}
@@ -72,24 +72,24 @@ export function renderMeaningQuestion(session, preferences, progress = null, sta
     </main>`;
 }
 
-export function renderMeaningHistoryReview(session, question, preferences, { questionOnly = false } = {}) {
+export function renderMeaningHistoryReview(session, question, preferences, { questionOnly = false, usageIndex = 0 } = {}) {
   if (questionOnly) return renderMeaningQuestion({ ...session, questions: [question], currentIndex: 0, currentOptions: question.options,
     selectedOptionId: question.correctOptionId, feedback: 'correct', hadWrongAnswer: question.answerHadWrong ?? false }, preferences,
     { total: session.questions.length }, { readOnly: true, neighbors: true });
   return `
     <main class="app-shell app-shell--card-browser meaning-practice-shell meaning-practice-shell--review">
       ${renderPracticeTopline(session, null, "choose-level")}
-      ${renderCardStage(renderGrammarCard(question.card, preferences), { neighbors: session.questions.length > 1 || !!session.historyQuestions?.length, swipe: true })}
+      ${renderCardStage(renderMeaningUsageCard(question, preferences, usageIndex), { neighbors: session.questions.length > 1 || !!session.historyQuestions?.length, swipe: true })}
       <footer class="app-brand">おめでどう</footer>
     </main>`;
 }
 
-export function renderMeaningReview(session, preferences) {
+export function renderMeaningReview(session, preferences, usageIndex = 0) {
   const question = currentQuestion(session);
   return `
     <main class="app-shell app-shell--card-browser meaning-practice-shell meaning-practice-shell--review">
       ${renderPracticeTopline(session, null, "choose-level")}
-      ${renderCardStage(renderGrammarCard(question.card, preferences), { neighbors: session.questions.length > 1 || !!session.historyQuestions?.length, swipe: true })}
+      ${renderCardStage(renderMeaningUsageCard(question, preferences, usageIndex), { neighbors: session.questions.length > 1 || !!session.historyQuestions?.length, swipe: true })}
       <footer class="app-brand">おめでどう</footer>
     </main>`;
 }
@@ -105,4 +105,11 @@ export function renderPracticeStatus(message, { busy = false, error = false, ret
       ${retry ? '<button type="button" class="practice-primary" data-action="retry">重试</button>' : ""}
       <button type="button" class="practice-link" data-action="choose-level">${escapeHtml(returnLabel)}</button>
     </main>`;
+}
+
+
+export function renderMeaningUsageCard(question,preferences,usageIndex=0){
+ const cards=question.usageCards?.length?question.usageCards:[question.card];
+ const index=Math.min(Math.max(Number(usageIndex)||0,0),cards.length-1);
+ return renderGrammarCard(cards[index],preferences,{usageCount:cards.length,usageIndex:index});
 }

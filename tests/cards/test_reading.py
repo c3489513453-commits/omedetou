@@ -139,3 +139,29 @@ def test_real_tokenizer_uses_supported_api_without_deprecation_warning():
         result = generate_reading("本")
 
     assert result.value == "ほん"
+
+
+def test_title_reading_excludes_connection_labels_and_descriptive_annotations():
+    for grammar,expected in [('名词+によって','によって'),('语法简体句+のではない（惯用句）','のではない'),('名詞＋によって','によって'),('～（よ）うではないか','～ようではないか')]:
+        card={'content':{'grammar':grammar,'usages':[]}}
+        enriched,issues=enrich_card_readings(card)
+        assert enriched['content']['reading']==expected
+        assert enriched['content']['grammar']==grammar
+        assert not issues
+
+
+def test_legacy_title_reading_cleanup_preserves_core_override_and_optional_sounds():
+    from omedetou_cards.reading import clean_title_reading
+    assert clean_title_reading('めい词+になくてはならないものである（惯用く）', '名词+になくてはならないものである（惯用句）') == 'になくてはならないものである'
+    assert clean_title_reading('によって', '名词+によって') == 'によって'
+    assert clean_title_reading('～（よ）うではないか', '～（よ）うではないか') == '～（よ）うではないか'
+    assert clean_title_reading('かくにんしたよみ', '名词+日本語（惯用句）') == 'かくにんしたよみ'
+    assert clean_title_reading('～（よ）う（惯用句）', '～（よ）う（惯用句）') == '～（よ）う'
+    assert clean_title_reading('～（よ）', '～（よ）（惯用句）') == '～（よ）'
+
+
+def test_workflow_supplied_reading_is_preserved_in_final_card():
+    card = {'content': {'grammar': '生', 'reading': 'せい', 'usages': []}}
+    enriched, issues = enrich_card_readings(card)
+    assert enriched['content']['reading'] == 'せい'
+    assert not issues
